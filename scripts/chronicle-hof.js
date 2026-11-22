@@ -1022,28 +1022,53 @@ try {
   globalThis.ozqChronicleHof = {
     open: openHof,
     close: closeHof,
-    version: "0.35.13"
+    version: "0.35.14"
   };
 } catch (e) {
   try {
     window.ozqChronicleHof = {
       open: openHof,
       close: closeHof,
-      version: "0.35.13"
+      version: "0.35.14"
     };
   } catch (e2) {}
+}
+
+function plainMainMenuCaption() {
+  let caption = L("LOC_HOF_TITLE");
+  try {
+    "undefined" != typeof Locale && Locale.stylize && (caption = Locale.stylize("LOC_HOF_TITLE"));
+  } catch (e) {}
+  return String(caption).toUpperCase();
+}
+
+function shownCaption(btn) {
+  let c = btn.getAttribute("caption") || btn.textContent || "";
+  if (/^LOC_/.test(c)) try {
+    "undefined" != typeof Locale && Locale.compose && (c = Locale.compose(c));
+  } catch (e) {}
+  return String(c).trim().toUpperCase();
+}
+
+function refreshMainMenuCaption(container) {
+  const btn = container.querySelector("#ozq-chronicle-hof-main-menu");
+  if (!btn) return;
+  const plain = plainMainMenuCaption(), names = [ plain, String(L("LOC_HOF_TITLE")).toUpperCase(), "HALL OF FAME" ];
+  let clash = !1;
+  for (let i = 0; i < container.children.length && !clash; i++) {
+    const el = container.children[i];
+    el !== btn && el.tagName && "fxs-text-button" === String(el.tagName).toLowerCase() && (clash = names.indexOf(shownCaption(el)) >= 0);
+  }
+  const want = clash ? String(L("LOC_CHRONICLE_HOF_MAIN_MENU_CAPTION")).toUpperCase() : plain;
+  btn.getAttribute("caption") !== want && btn.setAttribute("caption", want);
 }
 
 function injectMainMenuButton(container) {
   if (container && !container.querySelector("#ozq-chronicle-hof-main-menu")) try {
     const btn = document.createElement("fxs-text-button");
     btn.id = "ozq-chronicle-hof-main-menu", btn.classList.add("main-menu-text-button", "self-start", "whitespace-nowrap"), 
-    btn.setAttribute("type", "big"), btn.setAttribute("centered", "false"), btn.setAttribute("highlight-style", "decorative");
-    let caption = L("LOC_HOF_TITLE");
-    try {
-      "undefined" != typeof Locale && Locale.stylize && (caption = Locale.stylize("LOC_HOF_TITLE"));
-    } catch (e) {}
-    btn.setAttribute("caption", String(caption).toUpperCase()), btn.setAttribute("data-tooltip-style", "none"), 
+    btn.setAttribute("type", "big"), btn.setAttribute("centered", "false"), btn.setAttribute("highlight-style", "decorative"), 
+    btn.setAttribute("caption", plainMainMenuCaption()), btn.setAttribute("data-tooltip-style", "none"), 
     btn.addEventListener("action-activate", () => {
       openHof();
     });
@@ -1054,7 +1079,17 @@ function injectMainMenuButton(container) {
     }
     let insertBefore = null;
     buttons.length >= 2 ? insertBefore = buttons[buttons.length - 2] : 1 === buttons.length && (insertBefore = buttons[0]), 
-    insertBefore ? container.insertBefore(btn, insertBefore) : container.appendChild(btn);
+    insertBefore ? container.insertBefore(btn, insertBefore) : container.appendChild(btn), 
+    refreshMainMenuCaption(container), container.__ozqHofCaptionObs || (container.__ozqHofCaptionObs = new MutationObserver(() => {
+      try {
+        refreshMainMenuCaption(container);
+      } catch (e) {}
+    }), container.__ozqHofCaptionObs.observe(container, {
+      childList: !0,
+      subtree: !0,
+      attributes: !0,
+      attributeFilter: [ "caption" ]
+    }));
   } catch (e) {}
 }
 
