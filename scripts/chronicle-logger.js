@@ -1,6 +1,6 @@
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
-const {isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, loadShared: loadShared, saveShared: saveShared, serialiseShared: serialiseShared, writeShared: writeShared} = globalThis.ozqChronicleCommon, YIELD_METRICS = [ {
+const LOG = "[chronicle-log]", {isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, loadShared: loadShared, saveShared: saveShared, serialiseShared: serialiseShared, writeShared: writeShared, decodeGame: decodeGame, hasGameData: hasGameData, settingsKeeper: settingsKeeper, keeperStatus: keeperStatus, isQuotaError: isQuotaError, L: L, storageLevel: storageLevel, showStorageWarning: showStorageWarning, showStorageDialog: showStorageDialog, storageDialogUp: storageDialogUp, pendingSettings: pendingSettings, settingsSaved: settingsSaved, storedLine: storedLine, keeperLimitLine: keeperLimitLine, syncBackup: syncBackup, backupEntries: backupEntries, backupDropIds: backupDropIds, backupConfirmed: backupConfirmed, noteGamesDeleted: noteGamesDeleted, restoreOfferCount: restoreOfferCount, backupNewestGame: backupNewestGame, whenFileDir: whenFileDir, fileDirKnown: fileDirKnown, noteBackupIgnored: noteBackupIgnored, addRestoredGames: addRestoredGames, showRestoreDialog: showRestoreDialog, DEBUG: DEBUG, dbg: dbg} = globalThis.ozqChronicleCommon, YIELD_METRICS = [ {
   k: "hap",
   yield: "YIELD_HAPPINESS"
 }, {
@@ -63,7 +63,7 @@ function countCompletedNodes(pid, ageType, system) {
 }
 
 function err(msg) {
-  console.error(`[chronicle-log] ${msg}`);
+  console.error(`${LOG} ${msg}`);
 }
 
 function round1(n) {
@@ -814,33 +814,128 @@ function cloneByTypeMap(src) {
   return out;
 }
 
-let bootNotes = [];
-
-function evictOldestGame(c, currentGameId) {
-  let oldest = null, oldestT = 1 / 0;
-  for (const gid in c.games) {
-    if (gid === currentGameId) continue;
-    const u = c.games[gid].updated || 0;
-    u < oldestT && (oldestT = u, oldest = gid);
-  }
-  return null != oldest && (delete c.games[oldest], !0);
-}
-
-const CONTAINER_CAP = 20971520;
+let bootNotes = [], bootRowBytes = 0;
 
 function saveContainer(c, currentGameId) {
   c.updated = Date.now();
-  let guard = 0;
-  for (let attempt = 0; attempt < 10; attempt++) try {
-    const r = loadShared();
-    r.container && r.container.settings && "object" == typeof r.container.settings && (c.settings = Object.assign({}, r.container.settings));
-    let str = serialiseShared(r.shared, c, currentGameId);
-    for (;str.length > CONTAINER_CAP && guard++ < 64 && evictOldestGame(c, currentGameId); ) str = serialiseShared(r.shared, c, currentGameId);
-    return writeShared(r.shared, str);
+  let ok = !1, error = null, bytes = -1;
+  try {
+    const r = loadShared(), pend = pendingSettings();
+    pend ? c.settings = Object.assign({}, pend) : r.container && r.container.settings && "object" == typeof r.container.settings && (c.settings = Object.assign({}, r.container.settings));
+    const str = serialiseShared(r.shared, c, currentGameId);
+    bytes = str.length, ok = !1 !== writeShared(r.shared, str), ok && pend && settingsSaved();
   } catch (e) {
-    if (!evictOldestGame(c, currentGameId)) return !1;
+    error = e;
   }
-  return !1;
+  return function(ok, error, bytes) {
+    bytes > 0 && (lastSaveBytes = bytes);
+    if (ok) return pendingDeletes.size && (pendingDeletes.size, pendingDeletes.clear()), 
+    void (refusedStreak && (err(`save recovered after ${refusedStreak.n} refused save(s); ${bytes} B written`), 
+    refusedStreak = null, refusalNoticePending = !1));
+    if (refusedStreak) return void refusedStreak.n++;
+    const st = keeperStatus();
+    refusedStreak = {
+      n: 1,
+      quota: isQuotaError(error),
+      keeper: !!settingsKeeper(),
+      foreign: !(!st || !st.foreign),
+      limitBytes: st && st.limitBytes > 0 ? st.limitBytes : 0,
+      bytes: bytes
+    }, refusalNoticePending = !0, err(`save REFUSED (${error ? (error.name || "") + ": " + (error.message || error) : "write not kept"}); row ${bytes} B; keeper=${refusedStreak.keeper ? "v" + (st && st.version) + " limitBytes=" + (st && st.limitBytes) + " foreign=" + !(!st || !st.foreign) + " blocked=" + !(!st || !st.blocked) : "none"}; history kept in memory, retried next save`);
+  }(ok, error, bytes), ok;
+}
+
+let refusedStreak = null, refusalNoticePending = !1;
+
+const pendingDeletes = new Set;
+
+let lastSaveBytes = 0;
+
+function gameHasStarted() {
+  try {
+    return UI.getGameLoadingState() === UIGameLoadingState.GameStarted;
+  } catch (e) {
+    return !0;
+  }
+}
+
+let refusalRetry = null;
+
+function maybeShowRefusalNotice() {
+  if (!refusalNoticePending || !refusedStreak || !gameHasStarted()) return;
+  const up = storageDialogUp();
+  if ("warning" === up || "restore" === up) return void (refusalRetry || (refusalRetry = setTimeout(() => {
+    refusalRetry = null, maybeShowRefusalNotice();
+  }, 1e3)));
+  if (refusalNoticePending = !1, "stopped" === up) return void err("refused-save notice covered by the open stopped-saving dialog");
+  const s = refusedStreak;
+  showStorageDialog(L("LOC_CHRONICLE_SAVE_REFUSED_TITLE"), function(s) {
+    if (s.keeper && s.foreign) return L("LOC_CHRONICLE_SAVE_REFUSED_KEEPER_BLOCKED");
+    const del = L("LOC_CHRONICLE_SAVE_REFUSED_DELETE");
+    return s.keeper && s.quota && s.limitBytes && s.bytes > 0 ? storedLine(s.bytes, s.limitBytes) + "[N][N]" + keeperLimitLine(s.limitBytes, s.bytes) + "[N]" + del : del;
+  }(s), !(s.keeper && s.foreign), "refused-save notice");
+}
+
+let warnKeeperLimit = -1, turnsSinceHardWarning = 1 / 0, loadNoticesDone = !1;
+
+function maybeWarnStorage(why) {
+  if (!container || !gameHasStarted()) return;
+  if (warnKeeperLimit < 0) {
+    const st = keeperStatus();
+    warnKeeperLimit = st && st.limitBytes > 0 ? st.limitBytes : 0;
+  }
+  const level = storageLevel(lastSaveBytes, warnKeeperLimit);
+  if (level >= 3) ("open" === why || "load" === why && !refusedStreak) && showStorageWarning(3, lastSaveBytes, warnKeeperLimit, why); else if (!refusedStreak) if (level < 1) container.sizeWarn && delete container.sizeWarn; else {
+    if (level >= 2) {
+      if ("turn" === why && turnsSinceHardWarning < 10) return;
+      turnsSinceHardWarning = 0, container.sizeWarn = 1;
+    } else {
+      if ("load" !== why || container.sizeWarn) return;
+      container.sizeWarn = 1;
+    }
+    showStorageWarning(level, lastSaveBytes, warnKeeperLimit, why);
+  }
+}
+
+let turnsSinceBackup = 0, backupTimer = null, backupWantPast = !1;
+
+function backupSoon(why, past) {
+  past && (backupWantPast = !0), backupTimer || (backupTimer = setTimeout(() => {
+    backupTimer = null;
+    const withPast = backupWantPast;
+    backupWantPast = !1, runBackup(why, withPast);
+  }, 0));
+}
+
+function runBackup(why, withPast) {
+  if (container) if (fileDirKnown()) try {
+    const all = backupEntries(container, !0), live = all.filter(e => e.gid === guid), r = syncBackup(withPast ? all : live, withPast ? backupDropIds(container) : [], why);
+    r && r.ok && backupConfirmed(container, r.gone) && (storeDirty = !0), turnsSinceBackup = 0;
+  } catch (e) {
+    err(`backup ${why} threw: ${e && e.message}`);
+  } else whenFileDir(() => runBackup(why, withPast));
+}
+
+function maybeOfferRestore(tries) {
+  if (fileDirKnown()) try {
+    if (storageDialogUp()) return void ((tries || 0) < 120 && setTimeout(() => maybeOfferRestore((tries || 0) + 1), 1e3));
+    const fresh = restoreOfferCount(container, Array.from(pendingDeletes));
+    fresh > 0 && showRestoreDialog(fresh, "restore offer (load)", () => {
+      container.bkLater = Date.now(), saveContainer(container, guid);
+    });
+  } catch (e) {
+    err(`restore offer threw: ${e && e.message}`);
+  } else whenFileDir(() => maybeOfferRestore(tries));
+}
+
+function watchNoticesAtLoad() {
+  let tries = 0;
+  const tick = () => {
+    if (gameHasStarted()) return loadNoticesDone = !0, maybeShowRefusalNotice(), maybeWarnStorage("load"), 
+    void setTimeout(() => maybeOfferRestore(0), 0);
+    tries++ < 3600 ? setTimeout(tick, 1e3) : loadNoticesDone = !0;
+  };
+  tick();
 }
 
 let container = null, store = null, guid = "nogid", lastCaptureKey = null, storeDirty = !1;
@@ -949,12 +1044,12 @@ function captureTurn(reason, force, noSave) {
   const dedup = ageKey + ":" + turn;
   if (!force && dedup === lastCaptureKey) return null;
   lastCaptureKey = dedup;
-  const t0 = nowMs();
+  const t0 = DEBUG ? nowMs() : 0;
   let mark = t0;
-  const phases = {}, lap = name => {
+  const phases = {}, lap = DEBUG ? name => {
     const n = nowMs();
     phases[name] = Math.round(n - mark), mark = n;
-  }, bucket = store.ages[ageKey] || (store.ages[ageKey] = {
+  } : () => {}, bucket = store.ages[ageKey] || (store.ages[ageKey] = {
     ci: age.ci,
     label: age.label,
     turns: {}
@@ -1186,7 +1281,7 @@ function captureTurn(reason, force, noSave) {
     store._rzPend && delete store._rzPend, store._rzFrom && delete store._rzFrom;
   } catch (e) {}
   store.updated = Date.now(), lap("settlements");
-  const triNew = function() {
+  !function() {
     let legacies = null;
     try {
       legacies = Players.get(GameContext.localPlayerID).Legacies;
@@ -1198,18 +1293,16 @@ function captureTurn(reason, force, noSave) {
     try {
       for (const row of GameInfo.Legacies) row && ("function" != typeof legacies.isValidLegacy || legacies.isValidLegacy(row.LegacyType)) && legacies.isTriggered(row.LegacyType) && recordTriumph(row.LegacyType, null) && n++;
     } catch (e) {}
-    return n;
   }();
-  "load" === reason && err(`triumphs: sweep added ${triNew}; ${Object.keys(store.tri || {}).length} logged this campaign`), 
-  lap("triumphs");
+  "load" === reason && Object.keys(store.tri || {}).length, lap("triumphs");
   try {
     recordOutcome("capture", !0);
   } catch (e) {}
-  lap("outcome"), noSave ? storeDirty = !0 : (saveContainer(container, guid), storeDirty = !1), 
-  lap("save");
+  if (lap("outcome"), noSave ? storeDirty = !0 : (saveContainer(container, guid), 
+  storeDirty = !1), lap("save"), !DEBUG) return {};
   const totalMs = Math.round(nowMs() - t0);
   if (force || totalMs >= 50) {
-    err(`capture ${reason || "?"} force=${force ? 1 : 0} total=${totalMs}ms ${Object.keys(phases).map(k => k + "=" + phases[k]).join(" ")}`);
+    Object.keys(phases).map(k => k + "=" + phases[k]).join(" ");
   }
   return {
     totalMs: totalMs,
@@ -1221,13 +1314,16 @@ let sawTurnEnd = !1;
 
 function installPublicApi() {
   const api = {
-    flushNow: reason => function(reason) {
+    flushNow: (reason, noSave) => function(reason, noSave) {
+      let r = null;
       try {
-        return captureTurn(reason || "flush", !0);
-      } catch (e) {
-        return null;
-      }
-    }(reason || "api"),
+        r = captureTurn(reason || "flush", !0, !!noSave);
+      } catch (e) {}
+      if ("open" === reason) try {
+        maybeWarnStorage("open");
+      } catch (e) {}
+      return r;
+    }(reason || "api", noSave),
     isDirty: () => !!storeDirty,
     snapshotStock: opts => {
       try {
@@ -1237,14 +1333,39 @@ function installPublicApi() {
       }
     },
     liveGameId: () => guid,
-    deleteGame: id => !(!container || null == id || id === guid || !container.games[id]) && (delete container.games[id], 
+    liveStore: () => store,
+    deleteGames: ids => {
+      if (!container || !Array.isArray(ids)) return !1;
+      const gone = [];
+      for (const id of ids) null != id && id !== guid && container.games[id] && (delete container.games[id], 
+      pendingDeletes.add(id), gone.push(id));
+      if (!gone.length) return !1;
+      noteGamesDeleted(container, gone);
+      const ok = !1 !== saveContainer(container, guid);
+      return ok && backupSoon("delete", !0), ok;
+    },
+    restoreGames: games => {
+      if (!container || !games || "object" != typeof games) return 0;
+      const added = addRestoredGames(container, games);
+      if (!added.length) return 0;
+      if (!1 !== saveContainer(container, guid)) return added.length;
+      for (const id of added) delete container.games[id];
+      return 0;
+    },
+    ignoreBackupGames: ids => !!(container && Array.isArray(ids) && ids.length) && (noteBackupIgnored(container, ids), 
     !1 !== saveContainer(container, guid)),
+    noteExportNext: n => !!container && (container.exN = n, !1 !== saveContainer(container, guid)),
+    pendingDeleteIds: () => Array.from(pendingDeletes),
+    lastSaveBytes: () => lastSaveBytes,
+    savesRefused: () => !!refusedStreak,
     resetGames: () => {
       if (!container) return 0;
       let n = 0;
+      const gone = [];
       for (const gid of Object.keys(container.games)) gid !== guid && (delete container.games[gid], 
-      n++);
-      return n && saveContainer(container, guid), n;
+      pendingDeletes.add(gid), gone.push(gid), n++);
+      return n && (noteGamesDeleted(container, gone), !1 !== saveContainer(container, guid) && backupSoon("delete", !0)), 
+      n;
     }
   };
   try {
@@ -1259,14 +1380,34 @@ function init() {
   const resolved = resolveGameId();
   guid = resolved.id, container = function() {
     const r = loadShared();
-    return bootNotes = r.notes, r.container;
-  }(), store = function(c, gameId, fp) {
+    return bootNotes = r.notes, bootRowBytes = r.rowBytes || 0, r.container;
+  }(), function(c, gameId, fp) {
+    try {
+      if (hasGameData(c.games[gameId]) || c.del && null != c.del[gameId]) return;
+      if (fp && null != fp.seed) for (const gid in c.games) {
+        const g = c.games[gid];
+        if (hasGameData(g) && g.fp && g.fp.seed === fp.seed) return;
+      }
+      const t0 = Date.now(), b = backupNewestGame(gameId);
+      if (!b) return;
+      err(`backup: game ${gameId} not in storage; ${addRestoredGames(c, {
+        [gameId]: JSON.parse(b.text)
+      }).length ? "started from" : "could not use"} the backup's copy (${b.file}, ${b.text.length} chars, updated ${b.u}) in ${Date.now() - t0}ms` + (fileDirKnown() ? "" : "; files folder not chosen yet: install folder only"));
+    } catch (e) {
+      err(`backup adopt threw: ${e && e.message}`);
+    }
+  }(container, guid, resolved.fp), store = function(c, gameId, fp) {
     const cur = c.games[gameId];
-    if (cur && cur.ages) return fp && (cur.fp = fp), cur;
+    if (hasGameData(cur)) {
+      const g = c.games[gameId] = decodeGame(cur);
+      return fp && (g.fp = fp), g;
+    }
     if (fp && null != fp.seed) for (const gid in c.games) {
-      const g = c.games[gid];
-      if (g && g.ages && g.fp && g.fp.seed === fp.seed) return gid !== gameId && (c.games[gameId] = g, 
-      delete c.games[gid]), g.fp = fp, g;
+      const stored = c.games[gid];
+      if (hasGameData(stored) && stored.fp && stored.fp.seed === fp.seed) {
+        const g = decodeGame(stored);
+        return gid !== gameId && delete c.games[gid], c.games[gameId] = g, g.fp = fp, g;
+      }
     }
     const fresh = {
       fp: fp,
@@ -1275,22 +1416,16 @@ function init() {
       ages: {}
     };
     return c.games[gameId] = fresh, fresh;
-  }(container, guid, resolved.fp), ensureMeta(), saveContainer(container, guid);
+  }(container, guid, resolved.fp), ensureMeta(), saveContainer(container, guid), backupSoon("load", !0);
   const age = currentAge();
-  err(`loaded. game=${guid} age=${age.key}${age.label ? " (" + age.label + ")" : ""} restored ${function(store) {
+  age.key, age.label && age.label, function(store) {
     let n = 0;
     for (const k in store.ages) {
       const t = store.ages[k].turns;
       t && (n += Object.keys(t).length);
     }
-    return n;
-  }(store)} prior rows across ${Object.keys(store.ages).length} ages; container has ${Object.keys(container.games).length} game(s), ${function(c) {
-    try {
-      return JSON.stringify(c).length;
-    } catch (e) {
-      return -1;
-    }
-  }(container)} B; storage: ${bootNotes.join(", ")}`), seedKillCounters();
+  }(store), Object.keys(store.ages).length, Object.keys(container.games).length, bootNotes.join(", "), 
+  seedKillCounters();
   try {
     installOverbuildHandlers();
   } catch (e) {
@@ -1342,10 +1477,15 @@ function init() {
     captureTurn("load", !1);
   } catch (e) {}
   try {
+    watchNoticesAtLoad();
+  } catch (e) {}
+  try {
     engine.on("PlayerTurnActivated", data => {
       try {
-        !captureTurn("PlayerTurnActivated", !1) && storeDirty && data && data.player == GameContext.localPlayerID && (err("save PlayerTurnActivated: unsaved samples from the other players' turns"), 
-        saveContainer(container, guid), storeDirty = !1);
+        const captured = captureTurn("PlayerTurnActivated", !1), local = data && data.player == GameContext.localPlayerID;
+        !captured && storeDirty && local && (saveContainer(container, guid), storeDirty = !1), 
+        local && ++turnsSinceBackup >= 10 && backupSoon("turn", !1), local && loadNoticesDone && (maybeShowRefusalNotice(), 
+        turnsSinceHardWarning++, maybeWarnStorage("turn"));
       } catch (e) {}
     });
   } catch (e) {}
@@ -1392,12 +1532,18 @@ function init() {
     engine.on("StartSaveRequest", () => {
       try {
         if (!storeDirty || !container) return;
-        err("save StartSaveRequest: unsaved samples before the game saves"), saveContainer(container, guid), 
-        storeDirty = !1;
+        saveContainer(container, guid), storeDirty = !1;
       } catch (e) {}
     });
   } catch (e) {
     err(`StartSaveRequest subscribe failed: ${e && e.message}`);
+  }
+  try {
+    engine.on("BeforeUnload", () => {
+      runBackup("exit", !1);
+    });
+  } catch (e) {
+    err(`BeforeUnload subscribe failed: ${e && e.message}`);
   }
   try {
     engine.on("TeamVictory", () => {
@@ -1417,7 +1563,7 @@ function init() {
 
 try {
   const r = loadShared();
-  saveShared(r.shared, r.container), err(`boot migration: ${r.notes.join(", ")}; ${Object.keys(r.container.games).length} game(s) in container`);
+  saveShared(r.shared, r.container), r.notes.join(", "), Object.keys(r.container.games).length;
 } catch (e) {
   err(`boot migration threw: ${e}`);
 }

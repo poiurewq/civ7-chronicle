@@ -1,6 +1,6 @@
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
-const LOG = "[ozq-chronicle]", {chronicleI18n: chronicleI18n, L: T, metricKeyLabel: metricKeyLabel, typeDisplayName: typeDisplayName, prettifyTypeEnglish: prettifyTypeEnglish, resolveTypeNameOrNull: resolveTypeNameOrNull, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, CHART_SRC: CHART_SRC, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, readSettings: readSettings, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, engineLabelsForAction: engineLabelsForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, SHARED_KEY: SHARED_KEY, SUB_KEY: SUB_KEY} = globalThis.ozqChronicleCommon;
+const LOG = "[ozq-chronicle]", {chronicleI18n: chronicleI18n, L: T, metricKeyLabel: metricKeyLabel, typeDisplayName: typeDisplayName, prettifyTypeEnglish: prettifyTypeEnglish, resolveTypeNameOrNull: resolveTypeNameOrNull, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, CHART_SRC: CHART_SRC, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, readSettings: readSettings, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, engineLabelsForAction: engineLabelsForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, SHARED_KEY: SHARED_KEY, SUB_KEY: SUB_KEY, decodeGame: decodeGame, hasGameData: hasGameData} = globalThis.ozqChronicleCommon;
 
 function catLabel(cat) {
   return T("LOC_CHRONICLE_CAT_" + cat);
@@ -53,12 +53,43 @@ function resolveGameId() {
   return setup && seedOk ? `${setup}_${seed}` : seedOk ? `seed:${seed}` : setup || null;
 }
 
-let _storeLayoutCache = null, _trendSourceCache = null, _probeTrendCache = null, _summaryTurnCache = null, _stockSnapshotCache = null;
+let _storeLayoutCache = null;
+
+const NO_STORE = {};
+
+let _trendSourceCache = null, _probeTrendCache = null, _summaryTurnCache = null, _stockSnapshotCache = null;
 
 function invalidateOpenCaches() {
   _storeLayoutCache = null, _stockSnapshotCache = null, _trendSourceCache = null, 
   _probeTrendCache = null, _summaryTurnCache = null, _visiblePidCache = null, _relVisibleCache = null, 
   _hiddenMajorCount = null;
+}
+
+function loadLoggerStoreUncached() {
+  if (viewMode && viewMode.store) return viewMode.store;
+  const live = function() {
+    try {
+      const log = "undefined" != typeof globalThis && globalThis.ozqChronicleLog || "undefined" != typeof window && window.ozqChronicleLog, s = log && "function" == typeof log.liveStore ? log.liveStore() : null;
+      return s && s.ages ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }();
+  if (live) return live;
+  let container = null;
+  try {
+    const raw = localStorage.getItem(SHARED_KEY), row0 = raw ? JSON.parse(raw) : null;
+    row0 && row0[SUB_KEY] && row0[SUB_KEY].games ? container = row0[SUB_KEY] : row0 && row0.games && (container = row0);
+  } catch (e) {}
+  if (!container || !container.games) return null;
+  const gid = resolveGameId();
+  if (gid && hasGameData(container.games[gid])) return decodeGame(container.games[gid]);
+  const seed = currentGameSeed();
+  if (null != seed) for (const k in container.games) {
+    const g = container.games[k];
+    if (hasGameData(g) && g.fp && g.fp.seed === seed) return decodeGame(g);
+  }
+  return null;
 }
 
 function loadLoggerStore() {
@@ -105,18 +136,6 @@ function isVisibleMajorPid(pid) {
   return isMajorPid(pid) && isVisiblePid(pid);
 }
 
-function hiddenMajorCount() {
-  if (!fogOn) return 0;
-  if (null != _hiddenMajorCount) return _hiddenMajorCount;
-  let n = 0;
-  try {
-    for (const p of Players.getAlive()) p && p.isMajor && !isVisiblePid(p.id) && n++;
-  } catch (e) {
-    n = 0;
-  }
-  return _hiddenMajorCount = n, n;
-}
-
 function isVisibleReligionHash(hash) {
   if (!fogOn) return !0;
   if (_relVisibleCache || (_relVisibleCache = new Map), _relVisibleCache.has(hash)) return _relVisibleCache.get(hash);
@@ -140,6 +159,21 @@ function isSettlementRevealed(city) {
   }
 }
 
+function fogNote() {
+  const n = function() {
+    if (!fogOn) return 0;
+    if (null != _hiddenMajorCount) return _hiddenMajorCount;
+    let n = 0;
+    try {
+      for (const p of Players.getAlive()) p && p.isMajor && !isVisiblePid(p.id) && n++;
+    } catch (e) {
+      n = 0;
+    }
+    return _hiddenMajorCount = n, n;
+  }();
+  return n ? 1 === n ? T("LOC_CHRONICLE_FOG_UNMET_ONE") : T("LOC_CHRONICLE_FOG_UNMET_N", n) : "";
+}
+
 function bracketCiTurn() {
   if (isHistoricalView()) return {
     curCi: null,
@@ -156,25 +190,10 @@ function ensureStoreLayout() {
     const {curCi: curCi, curTurn: curTurn} = bracketCiTurn();
     return (isHistoricalView() ? "h" : "l") + ":" + String(curCi) + ":" + String(curTurn);
   }();
-  if (_storeLayoutCache && _storeLayoutCache.bracketKey === bracketKey) return _storeLayoutCache;
-  const store = function() {
-    if (viewMode && viewMode.store) return viewMode.store;
-    let container = null;
-    try {
-      const raw = localStorage.getItem(SHARED_KEY), row0 = raw ? JSON.parse(raw) : null;
-      row0 && row0[SUB_KEY] && row0[SUB_KEY].games ? container = row0[SUB_KEY] : row0 && row0.games && (container = row0);
-    } catch (e) {}
-    if (!container || !container.games) return null;
-    const gid = resolveGameId();
-    if (gid && container.games[gid] && container.games[gid].ages) return container.games[gid];
-    const seed = currentGameSeed();
-    if (null != seed) for (const k in container.games) {
-      const g = container.games[k];
-      if (g && g.ages && g.fp && g.fp.seed === seed) return g;
-    }
-    return null;
-  }();
-  if (!store) return _storeLayoutCache = null, null;
+  if (_storeLayoutCache && _storeLayoutCache !== NO_STORE && _storeLayoutCache.bracketKey === bracketKey) return _storeLayoutCache;
+  if (_storeLayoutCache === NO_STORE) return null;
+  const store = loadLoggerStoreUncached();
+  if (!store) return _storeLayoutCache = NO_STORE, null;
   const built = function(store) {
     const empty = {
       layout: [],
@@ -2658,10 +2677,7 @@ function setNote(ui, text, metric, civsMode) {
   fogOn) {
     const trend = metric && metric.trend;
     trend && trend.ratioKey && trend.ratioKey.denSum && parts.push(T("LOC_CHRONICLE_FOG_KNOWN_WORLD"));
-    const fog = function() {
-      const n = hiddenMajorCount();
-      return n ? 1 === n ? T("LOC_CHRONICLE_FOG_UNMET_ONE") : T("LOC_CHRONICLE_FOG_UNMET_N", n) : "";
-    }();
+    const fog = fogNote();
     fog && parts.push(fog);
   }
   unitFogOn && metric && "UnitsOwnedByType" === metric.id && parts.push(T("LOC_CHRONICLE_FOG_UNIT_VISION")), 
@@ -3428,7 +3444,7 @@ try {
     openForStore: openOverlayForStore,
     close: closeOverlay,
     refreshDockButton: refreshDockButton,
-    version: "0.35.14"
+    version: "0.39.1"
   };
 } catch (e) {
   try {
@@ -3437,22 +3453,9 @@ try {
       openForStore: openOverlayForStore,
       close: closeOverlay,
       refreshDockButton: refreshDockButton,
-      version: "0.35.14"
+      version: "0.39.1"
     };
   } catch (e2) {}
-}
-
-function openNowMs() {
-  try {
-    if ("undefined" != typeof performance && "function" == typeof performance.now) return performance.now();
-  } catch (e) {}
-  return Date.now();
-}
-
-function openLog(msg) {
-  try {
-    console.error(LOG + " " + msg);
-  } catch (e) {}
 }
 
 let openSeq = 0, liveSessionSelection = null;
@@ -3482,10 +3485,10 @@ function openOverlay(opts) {
       }
     }
   }(() => openOverlay(opts));
-  const seq = ++openSeq, tOpen0 = openNowMs();
+  const seq = ++openSeq;
   applyChartDefaults();
   const historical = isHistoricalView();
-  openedFromEndGame = fromEndGame, fogOn = function() {
+  if (openedFromEndGame = fromEndGame, fogOn = function() {
     if (!fogContextAllows()) return !1;
     try {
       return !!readSettings().fog;
@@ -3499,17 +3502,12 @@ function openOverlay(opts) {
     } catch (e) {
       return !0;
     }
-  }();
-  let flushMs = 0;
-  if (invalidateOpenCaches(), !historical) try {
+  }(), invalidateOpenCaches(), !historical) try {
     const log = "undefined" != typeof globalThis && globalThis.ozqChronicleLog || "undefined" != typeof window && window.ozqChronicleLog;
-    if (log && "function" == typeof log.flushNow) {
-      const fr = log.flushNow("open");
-      fr && null != fr.totalMs && (flushMs = fr.totalMs);
-    }
+    log && "function" == typeof log.flushNow && log.flushNow("open", !0);
   } catch (e) {}
   invalidateOpenCaches();
-  const tProbe0 = openNowMs(), byTypeIds = isHistoricalView() ? new Set : function() {
+  const byTypeIds = isHistoricalView() ? new Set : function() {
     const withData = new Set;
     for (const m of METRICS) if ("bar" === m.kind || "board" === m.kind) try {
       const {typeTotal: typeTotal} = readByTypeData(m);
@@ -3525,7 +3523,7 @@ function openOverlay(opts) {
       return !1;
     }
     return "bar" === m.kind || "board" === m.kind ? byTypeIds.has(m.id) : standAvailable(m) || trendAvailable(m);
-  }), catList = CATEGORIES.filter(c => metrics.some(m => m.category === c)), probeMs = Math.round(openNowMs() - tProbe0), root = document.createElement("div");
+  }), catList = CATEGORIES.filter(c => metrics.some(m => m.category === c)), root = document.createElement("div");
   root.id = "ozq-chronicle-graphs-overlay-" + ++rootCounter, activeRoot = root, noteOverlayOpened(root.id), 
   installFrontInputHandler(chronicleInputHandler);
   try {
@@ -3636,7 +3634,7 @@ function openOverlay(opts) {
       stepTurn: () => !1,
       openHof: () => openHofFromHeader(),
       openOptions: () => openOptionsFromHeader()
-    }, document.body.appendChild(root), void openLog("open-fill total=" + Math.round(openNowMs() - tOpen0) + "ms flush=" + flushMs + " probe=" + probeMs + " empty=1 historical=" + (historical ? 1 : 0));
+    }, void document.body.appendChild(root);
   }
   const categoryRow = makeScrollRow({
     marginBottom: 10
@@ -4055,7 +4053,7 @@ function openOverlay(opts) {
     },
     openHof: () => openHofFromHeader(),
     openOptions: () => openOptionsFromHeader()
-  }, document.body.appendChild(root), categoryRow.setButtons(catButtons), openLog("open-fill total=" + Math.round(openNowMs() - tOpen0) + "ms flush=" + flushMs + " probe=" + probeMs + " metrics=" + metrics.length + " cats=" + catList.length + " historical=" + (historical ? 1 : 0) + " fog=" + (fogOn ? 1 : 0) + " unitFog=" + (unitFogOn ? 1 : 0) + " hiddenMajors=" + hiddenMajorCount());
+  }, document.body.appendChild(root), categoryRow.setButtons(catButtons);
   let openMetric = metrics.find(m => m.default) || metrics[0], openView = null;
   if (!historical && liveSessionSelection && liveSessionSelection.metricId) {
     const remembered = metrics.find(m => m.id === liveSessionSelection.metricId);
@@ -4063,16 +4061,14 @@ function openOverlay(opts) {
   }
   const openCat = openMetric ? Math.max(0, catList.indexOf(openMetric.category)) : 0;
   requestAnimationFrame(() => {
-    if (seq !== openSeq || !activeRoot) return;
-    const tChart0 = openNowMs();
-    modeSwitch.paint("metrics"), paintHint(), "civs" === civMemory.mode ? (metricsPending = {
+    seq === openSeq && activeRoot && (modeSwitch.paint("metrics"), paintHint(), "civs" === civMemory.mode ? (metricsPending = {
       cat: openCat,
       id: openMetric && openMetric.id,
       view: openView
     }, setMode("civs")) : selectCategory(openCat, openMetric && openMetric.id, openView), 
-    openLog("open-first-chart " + Math.round(openNowMs() - tChart0) + "ms"), requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       seq === openSeq && activeRoot && (categoryRow.remeasure(), chartRow.remeasure());
-    });
+    }));
   });
 }
 
@@ -4202,7 +4198,7 @@ scheduleInstall(function() {
     } catch (e) {
       console.error(LOG + " installWorldOpenHotkey: " + e);
     }
-  }(), console.error(`${LOG} loaded.`);
+  }();
 });
 
 export { };

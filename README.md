@@ -13,7 +13,7 @@ Open a full-screen stats overlay from:
 - The **pause menu** on any turn. Chronicle leaves the pause menu open behind it.
 - The **end-of-game results screen**. Accessibility hotkeys including F2 do not fire there, same as the base game.
 
-Open **Hall of Fame** from the Main Menu or from the Chronicle overlay. It lists every campaign Chronicle has tracked: win/loss record, per-leader and per-civilization stats, game history, and high-score / fastest-finish boards. Open any past game for Chronicle graphs from the log. On the History tab, **Manage** shows how much space each game takes, and lets you delete a recorded game or reset the whole Hall of Fame. Only Chronicle's own stats are cleared. Your save files are never touched. The **Triumphs** tab shows all 90 triumphs by Age and attribute, which ones you have completed, and the campaigns you earned them in. Click a triumph to see what it requires.
+Open **Hall of Fame** from the Main Menu or from the Chronicle overlay. It lists every campaign Chronicle has tracked: win/loss record, per-leader and per-civilization stats, game history, and high-score / fastest-finish boards. Open any past game for Chronicle graphs from the log. On the History tab, **Manage** shows how much space each game takes, and lets you export or delete recorded games, or reset the whole Hall of Fame. Only Chronicle's own stats are cleared. Your save files are never touched. The **Triumphs** tab shows all 90 triumphs by Age and attribute, which ones you have completed, and the campaigns you earned them in. Click a triumph to see what it requires.
 
 This mod changes no gameplay rules and does **not** affect your saved games.
 
@@ -106,6 +106,21 @@ Rebind under **Options** in the overlay header. Number keys **1–7** stay fixed
 
 These keys belong to Chronicle while it is open. Opened mid-game without pausing, Chronicle stops map lens, layer, and panel hotkeys from acting on the world underneath, including bindings other mods add.
 
+### Export and restore games
+
+To keep games outside Chronicle, open Hall of Fame → History → **Manage**, select games, then **Export**. **Delete** also offers **Export & Delete**, which removes the games only once the export file is written and checked. Chronicle writes one file, `chronicle-export-<number>.sqlite`, and shows its full path, with a button to copy it.
+
+The file goes in the game's ModUserData folder, which uninstalling the game leaves alone:
+
+- **macOS:** `~/Library/Application Support/Civilization VII/ModUserData/`
+- **Windows:** `%LOCALAPPDATA%\Firaxis Games\Sid Meier's Civilization VII\ModUserData\`
+
+If Chronicle can't find that folder, the file goes in the game's install folder instead, and Chronicle says that uninstalling removes it.
+
+To bring games back, copy or move the file into the folder it came from, under the same name. Its games show up under History → **Restore**.
+
+Chronicle also keeps a backup of your games in the same folder, in its own file, and offers to restore any that go missing from your history.
+
 ## Where the data comes from
 
 Each chart uses whichever source holds more of your game:
@@ -158,6 +173,7 @@ If you use [CivMods](https://civmods.com), open the [Chronicle install link](htt
 - Requires the base game only. No dependencies.
 - Chronicle stores its per-turn log under the community shared `modSettings` key. Same convention as Policy Yields Previews, City Hall, and Better Options Menu. Their settings are preserved when Chronicle reads and writes its own data.
 - Updating from an older Chronicle migrates existing history into the shared key automatically on first launch.
+- Stored games convert one way: an older Chronicle version shows them as empty.
 
 ## For mod developers: a Civ 7 `localStorage` bug
 

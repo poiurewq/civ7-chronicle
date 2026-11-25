@@ -2,11 +2,11 @@ import "/ozq-chronicle/scripts/chronicle-common.js";
 
 import "/ozq-chronicle/scripts/chronicle-triumphs-data.js";
 
-const {chronicleI18n: chronicleI18n, L: L, typeDisplayName: typeDisplayName, resolveTypeNameOrNull: resolveTypeNameOrNull, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, uiIconCss: uiIconCss, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, loadShared: loadShared, saveShared: saveShared, SHARED_KEY: SHARED_KEY, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys} = globalThis.ozqChronicleCommon, OVERLAY_ID = "ozq-chronicle-hof-overlay", IS_GAME = "undefined" != typeof Game;
+const LOG = "[ozq-hof]", {chronicleI18n: chronicleI18n, L: L, typeDisplayName: typeDisplayName, resolveTypeNameOrNull: resolveTypeNameOrNull, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, uiIconCss: uiIconCss, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, loadShared: loadShared, saveShared: saveShared, SHARED_KEY: SHARED_KEY, keeperStatus: keeperStatus, storageLevel: storageLevel, showStorageWarning: showStorageWarning, storageWarningLine: storageWarningLine, fmtStoredSize: fmtStoredSize, pendingSettings: pendingSettings, settingsSaved: settingsSaved, storedLine: storedLine, deleteNeedText: deleteNeedText, keeperLimitLine: keeperLimitLine, storedGameBytes: storedGameBytes, hofSummaryView: hofSummaryView, decodeGame: decodeGame, metaLocalPid: metaLocalPid, hasGameData: hasGameData, storagePrecise: storagePrecise, OWN_LIMIT_BYTES: OWN_LIMIT_BYTES, syncBackup: syncBackup, backupEntries: backupEntries, backupDropIds: backupDropIds, backupConfirmed: backupConfirmed, noteGamesDeleted: noteGamesDeleted, restoreOfferCount: restoreOfferCount, exportAvailable: exportAvailable, exportGames: exportGames, restoreCandidates: restoreCandidates, whenFileDir: whenFileDir, fileDirKnown: fileDirKnown, backupGameText: backupGameText, noteBackupIgnored: noteBackupIgnored, addRestoredGames: addRestoredGames, showRestoreDialog: showRestoreDialog, storageDialogUp: storageDialogUp, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, dbg: dbg} = globalThis.ozqChronicleCommon, OVERLAY_ID = "ozq-chronicle-hof-overlay", IS_GAME = "undefined" != typeof Game;
 
 function err(msg) {
   try {
-    console.error(`[ozq-hof] ${msg}`);
+    console.error(`${LOG} ${msg}`);
   } catch (e) {}
 }
 
@@ -42,17 +42,26 @@ function fmtDate(ms) {
   }
 }
 
+var shellSaveRefused = !1;
+
 try {
   const r = loadShared();
-  saveShared(r.shared, r.container), err(`boot migration (${IS_GAME ? "game" : "shell"}): ${r.notes.join(", ")}; ${Object.keys(r.container.games).length} game(s) in container`);
+  saveShared(r.shared, r.container), r.notes.join(", "), Object.keys(r.container.games).length;
 } catch (e) {
-  err(`boot migration threw: ${e}`);
+  shellSaveRefused = !IS_GAME, err(`boot migration threw: ${e}`);
 }
 
 function loadContainer() {
   try {
     const c = loadShared().container;
-    if (c && Object.keys(c.games).length) return c;
+    if (!c) return null;
+    const pending = pendingDeleteIds();
+    if (!pending.length) return Object.keys(c.games).length ? c : null;
+    const games = Object.assign({}, c.games);
+    for (const id of pending) delete games[id];
+    return Object.keys(games).length ? Object.assign({}, c, {
+      games: games
+    }) : null;
   } catch (e) {}
   return null;
 }
@@ -121,11 +130,8 @@ function speedLabel(g) {
 
 function summarizeGame(id, store) {
   const meta = store.meta || {}, pid = function(store) {
-    if (store.meta && null != store.meta.local) return store.meta.local;
-    if (store.meta && store.meta.players) {
-      const ids = Object.keys(store.meta.players);
-      if (ids.length) return Number(ids[0]);
-    }
+    const m = metaLocalPid(store.meta);
+    if (null != m) return m;
     for (const a of agesOrdered(store)) for (const t of Object.keys(a.turns)) {
       const p = a.turns[t].p;
       if (p) {
@@ -200,6 +206,8 @@ function isHofEligible(g) {
   return !!(g && g.leader && g.primaryCiv);
 }
 
+const summaryCache = new Map;
+
 function isDecided(g) {
   return "victory" === g.outcome || "defeat" === g.outcome;
 }
@@ -234,10 +242,6 @@ function outcomeText(g) {
     return L("LOC_HOF_DEFEAT") + cls;
   }
   return g.result && null != g.result.victorTeam ? L("LOC_HOF_NOBODY_WON") : L("LOC_CHRONICLE_HOF_IN_PROGRESS");
-}
-
-function outcomeColor(g) {
-  return "victory" === g.outcome ? "#6BCB77" : "defeat" === g.outcome ? "#D96B6B" : "#B7A987";
 }
 
 const VICTORY_BADGE_BLP = {
@@ -331,9 +335,9 @@ function makeCard(opts) {
   const card = el("div", "display:flex;align-items:center;background:#1E1A14;border:1px solid #4A3F32;padding:" + ((opts = opts || {}).pad || "19px 23px") + ";box-sizing:border-box" + (opts.clickable ? ";cursor:pointer" : ""));
   return opts.clickable && opts.onClick && (card.addEventListener("click", opts.onClick), 
   card.addEventListener("mouseenter", () => {
-    card.style.borderColor = "#8A6F4A", card.style.background = "#241F17";
+    card.style.borderColor = card.ozqBorder || "#8A6F4A", card.style.background = "#241F17";
   }), card.addEventListener("mouseleave", () => {
-    card.style.borderColor = "#4A3F32", card.style.background = "#1E1A14";
+    card.style.borderColor = card.ozqBorder || "#4A3F32", card.style.background = "#1E1A14";
   })), card;
 }
 
@@ -343,7 +347,7 @@ function sectionTitle(text) {
 
 function destroyHofDom() {
   closeConfirm(), document.getElementById(OVERLAY_ID)?.remove(), forgetOverlay(OVERLAY_ID), 
-  removeFrontInputHandler(hofInputHandler), activeHofNav = null;
+  removeFrontInputHandler(hofInputHandler), activeHofNav = null, IS_GAME && summaryCache.clear();
 }
 
 function closeHof() {
@@ -394,22 +398,91 @@ function onHofKeydown(e) {
   handled && (noteKeydownPress(code), stopKeydownPeers(e));
 }
 
-function deleteGameDirect(id) {
+const shellPendingDeletes = new Set;
+
+function pendingDeleteIds() {
+  if (!IS_GAME) return Array.from(shellPendingDeletes);
   try {
-    const r = loadShared();
-    return !!r.container.games[id] && (delete r.container.games[id], !1 !== saveShared(r.shared, r.container));
+    const api = globalThis.ozqChronicleLog;
+    return api && "function" == typeof api.pendingDeleteIds ? api.pendingDeleteIds() : [];
   } catch (e) {
-    return err(`delete ${id} threw: ${e}`), !1;
+    return [];
   }
 }
 
-function resetGamesDirect() {
+function flushShellDeletes(mutate) {
   try {
-    const r = loadShared(), n = Object.keys(r.container.games).length;
-    return n ? (r.container.games = {}, !1 !== saveShared(r.shared, r.container) ? n : 0) : 0;
+    const r = loadShared(), deleted = Array.from(shellPendingDeletes);
+    for (const id of deleted) delete r.container.games[id];
+    noteGamesDeleted(r.container, deleted), mutate && mutate(r.container);
+    const pend = pendingSettings();
+    return pend && (r.container.settings = Object.assign({}, pend)), !1 === saveShared(r.shared, r.container) ? (shellSaveRefused = !0, 
+    !1) : (deleted.length && deleted.length, shellPendingDeletes.clear(), pend && settingsSaved(), 
+    shellSaveRefused = !1, deleted.length && setTimeout(() => whenFileDir(() => shellBackupSync("delete")), 0), 
+    !0);
   } catch (e) {
-    return err(`reset threw: ${e}`), 0;
+    return shellSaveRefused = !0, err(`store not saved (${shellPendingDeletes.size} delete(s) pending): ${e}`), 
+    !1;
   }
+}
+
+function restoreGamesDirect(games) {
+  let n = 0;
+  return flushShellDeletes(c => {
+    n = addRestoredGames(c, games).length;
+  }) ? n : 0;
+}
+
+function ignoreBackupGamesDirect(ids) {
+  return flushShellDeletes(c => noteBackupIgnored(c, ids));
+}
+
+function noteExportNextDirect(n) {
+  return flushShellDeletes(c => {
+    c.exN = n;
+  });
+}
+
+function shellBackupSync(why) {
+  if (!IS_GAME) try {
+    const r = loadShared(), before = JSON.stringify(r.container.del || null), res = syncBackup(backupEntries(r.container, !1), backupDropIds(r.container), why);
+    res && res.ok && backupConfirmed(r.container, res.gone), JSON.stringify(r.container.del || null) !== before && (saveShared(r.shared, r.container), 
+    Object.keys(r.container.del || {}).length);
+  } catch (e) {
+    err(`backup ${why} threw: ${e && e.message}`);
+  }
+}
+
+function offerRestoreAtLaunch(tries) {
+  if (tries = tries || 0, !document.querySelector(".main-menu-button-container") || storageDialogUp()) return void (tries < 120 && setTimeout(() => offerRestoreAtLaunch(tries + 1), 1e3));
+  let fresh = 0;
+  try {
+    fresh = restoreOfferCount(loadShared().container, pendingDeleteIds());
+  } catch (e) {
+    err(`restore offer threw: ${e && e.message}`);
+  }
+  fresh > 0 && showRestoreDialog(fresh, "restore offer (main menu)", () => flushShellDeletes(c => {
+    c.bkLater = Date.now();
+  }));
+}
+
+function whenDatabase(fn, tries) {
+  tries = tries || 0, "undefined" != typeof Database && Database && "function" == typeof Database.query ? fn() : tries < 20 ? setTimeout(() => whenDatabase(fn, tries + 1), 500) : (err("backup: Database.query not available; no backup this session"), 
+  fn());
+}
+
+function deleteGamesDirect(ids) {
+  const c = loadContainer(), valid = c ? ids.filter(id => c.games[id]) : [];
+  if (!valid.length) return !1;
+  for (const id of valid) shellPendingDeletes.add(id);
+  return flushShellDeletes();
+}
+
+function resetGamesDirect() {
+  const c = loadContainer(), ids = c ? Object.keys(c.games) : [];
+  if (!ids.length) return 0;
+  for (const id of ids) shellPendingDeletes.add(id);
+  return flushShellDeletes(), ids.length;
 }
 
 function storedRowBytes() {
@@ -421,17 +494,54 @@ function storedRowBytes() {
   }
 }
 
-function gameStoredBytes(store) {
-  try {
-    return store ? JSON.stringify(store).length : 0;
-  } catch (e) {
-    return 0;
-  }
+function storageEstimate() {
+  const pending = pendingDeleteIds();
+  let logged = 0, refused = !IS_GAME && shellSaveRefused;
+  if (IS_GAME) try {
+    const api = globalThis.ozqChronicleLog;
+    logged = api && api.lastSaveBytes ? api.lastSaveBytes() : 0, refused = !!(api && api.savesRefused && api.savesRefused());
+  } catch (e) {}
+  pendingSettings() && (refused = !0);
+  let bytes = logged > 0 ? logged : storedRowBytes();
+  if (logged <= 0 && pending.length) try {
+    const c = loadShared().container;
+    for (const id of pending) c.games[id] && (bytes -= JSON.stringify(id).length + 2 + gameStoredBytes(c.games[id], id));
+  } catch (e) {}
+  const st = keeperStatus(), limitBytes = st && st.limitBytes > 0 ? st.limitBytes : 0;
+  return st && st.rowBytes > 0 && (bytes += Math.max(0, st.rowBytes - storedRowBytes())), 
+  {
+    bytes: Math.max(0, bytes),
+    limitBytes: limitBytes,
+    pending: pending.length,
+    refused: refused
+  };
 }
 
-function fmtStoredSize(bytes) {
-  const kb = Math.max(1, Math.round(bytes / 1024));
-  return kb < 1024 ? L("LOC_CHRONICLE_HOF_SIZE_KB", kb) : L("LOC_CHRONICLE_HOF_SIZE_MB", (bytes / 1048576).toFixed(1));
+function gameStoredBytes(store, id) {
+  return storedGameBytes(store, id);
+}
+
+function gameStoreOps() {
+  if (!IS_GAME) return {
+    liveId: null,
+    deleteGames: deleteGamesDirect,
+    resetGames: resetGamesDirect,
+    restoreGames: restoreGamesDirect,
+    ignoreBackupGames: ignoreBackupGamesDirect,
+    noteExportNext: noteExportNextDirect
+  };
+  let api = null;
+  try {
+    api = globalThis.ozqChronicleLog || null;
+  } catch (e) {}
+  return api && "function" == typeof api.deleteGames && "function" == typeof api.resetGames ? {
+    liveId: api.liveGameId(),
+    deleteGames: api.deleteGames,
+    resetGames: api.resetGames,
+    restoreGames: api.restoreGames,
+    ignoreBackupGames: api.ignoreBackupGames,
+    noteExportNext: api.noteExportNext
+  } : null;
 }
 
 let activeConfirm = null;
@@ -440,20 +550,41 @@ function closeConfirm() {
   activeConfirm && (activeConfirm.remove(), activeConfirm = null);
 }
 
-function openConfirm(parent, title, lines, okLabel, onOk) {
+function openConfirm(parent, title, lines, okLabel, onOk, scrollItems, more) {
   closeConfirm();
   const layer = el("div", "position:fixed;left:0;top:0;width:100%;height:100%;z-index:1000000;background:rgba(6,7,10,0.6);display:flex;align-items:center;justify-content:center;pointer-events:auto");
   layer.addEventListener("click", ev => {
     ev.target === layer && closeConfirm();
   });
-  const box = el("div", "background:#16130E;border:2px solid #6B5842;padding:32px 40px;max-width:52rem;display:flex;flex-direction:column;box-sizing:border-box");
-  box.appendChild(el("div", "color:#F0E6D2;font-size:1.65rem;margin-bottom:16px", title));
-  for (const line of lines) line && box.appendChild("string" == typeof line ? el("div", "color:#C9BFA6;font-size:1.38rem;margin-bottom:8px", line) : line);
-  const row = el("div", "display:flex;justify-content:flex-end;margin-top:24px"), ok = hofButton(okLabel, () => {
-    closeConfirm(), onOk();
-  }, "#E8574A");
-  ok.style.marginRight = "12px", row.appendChild(ok), row.appendChild(hofButton(L("LOC_CHRONICLE_HOF_CANCEL"), closeConfirm, "#FFFFFF")), 
+  const box = el("div", "background:#16130E;border:2px solid #6B5842;padding:32px 40px;max-height:80%;max-width:" + (more && more.wide ? "80rem" : "52rem") + ";display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box");
+  box.appendChild(el("div", "color:#F0E6D2;font-size:1.65rem;margin-bottom:16px;flex-shrink:0", title));
+  for (const line of lines) line && box.appendChild("string" == typeof line ? el("div", "color:#C9BFA6;font-size:1.38rem;margin-bottom:8px;flex-shrink:0", line) : line);
+  if (scrollItems && scrollItems.length) {
+    const scroller = el("div", "flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;margin-top:8px;box-sizing:border-box");
+    for (const item of scrollItems) item.style.flexShrink = "0", scroller.appendChild(item);
+    box.appendChild(scroller);
+  }
+  const row = el("div", "display:flex;justify-content:flex-end;margin-top:24px;flex-shrink:0");
+  if (okLabel) {
+    const ok = hofButton(okLabel, () => {
+      closeConfirm(), onOk();
+    }, "#E8574A");
+    ok.style.marginRight = "12px", row.appendChild(ok);
+  }
+  for (const m of more && more.buttons || []) {
+    const b = hofButton(m.label, () => {
+      m.keep || closeConfirm(), m.onClick(b);
+    }, m.color || "#FFFFFF");
+    b.style.marginRight = "12px", row.appendChild(b);
+  }
+  row.appendChild(hofButton(L(okLabel ? "LOC_CHRONICLE_HOF_CANCEL" : "LOC_GENERIC_CLOSE"), closeConfirm, "#FFFFFF")), 
   box.appendChild(row), layer.appendChild(box), parent.appendChild(layer), activeConfirm = layer;
+}
+
+function pathLine(p) {
+  const row = el("div", "display:flex;flex-wrap:wrap;color:#F0E6D2;font-size:1.38rem;margin-bottom:8px;flex-shrink:0");
+  for (const seg of String(p).match(/[^\/\\]*[\/\\]|[^\/\\]+$/g) || []) row.appendChild(el("div", "white-space:nowrap", seg));
+  return row;
 }
 
 function confirmGameCard(g) {
@@ -609,15 +740,17 @@ function hofButton(label, onClick, labelColor) {
   return b;
 }
 
+function manageSlot(child) {
+  const slot = el("div", "display:flex;align-items:center;justify-content:center;flex-shrink:0;width:14rem;margin-left:16px;box-sizing:border-box");
+  return child.style.width = "100%", child.style.boxSizing = "border-box", slot.appendChild(child), 
+  slot;
+}
+
 function manageLine(card, slotChild, slots) {
   const line = el("div", "display:flex;align-items:center;flex-shrink:0;width:100%;margin-bottom:13px;box-sizing:border-box");
   card ? (card.style.flex = "1 1 auto", card.style.minWidth = "0", card.style.width = "auto", 
   card.style.marginBottom = "0", line.appendChild(card)) : line.appendChild(el("div", "flex:1 1 auto"));
-  const slot = function(child) {
-    const slot = el("div", "display:flex;align-items:center;justify-content:center;flex-shrink:0;width:14rem;margin-left:16px;box-sizing:border-box");
-    return child.style.width = "100%", child.style.boxSizing = "border-box", slot.appendChild(child), 
-    slot;
-  }(slotChild);
+  const slot = manageSlot(slotChild);
   return slots.push(slot), line.appendChild(slot), line;
 }
 
@@ -630,18 +763,181 @@ function sizeSlotsToClose(slots, closeEl, tries) {
   if (w > 1) for (const s of slots) s.style.width = w + "px"; else (tries || 0) < 10 && requestAnimationFrame(() => sizeSlotsToClose(slots, closeEl, (tries || 0) + 1));
 }
 
+function historyCard(g, onClick) {
+  const row = makeCard({
+    pad: "19px 23px",
+    clickable: !!onClick,
+    onClick: onClick
+  });
+  row.style.marginBottom = "13px", row.style.width = "100%", row.appendChild(makeLeaderPortrait(g.leader, 112));
+  const mid = el("div", "display:flex;flex-direction:column;min-width:0;flex:1 1 auto;margin:0 23px"), titleLine = el("div", "display:flex;align-items:center;min-width:0;margin-bottom:5px");
+  if (titleLine.appendChild(el("div", "color:#F0E6D2;font-size:1.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", leaderName(g.leader))), 
+  g.primaryCiv) {
+    const civSym = makeCivSymbol(g.primaryCiv, 66);
+    civSym.style.marginLeft = "16px", civSym.style.border = "none", civSym.style.background = "transparent", 
+    titleLine.appendChild(civSym), titleLine.appendChild(el("div", "color:#B7A987;font-size:1.46rem;margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", civName(g.primaryCiv)));
+  }
+  mid.appendChild(titleLine);
+  const settings = [ g.diff ? typeNameOrUnknown(g.diff) : "", g.mapSize ? typeNameOrUnknown(g.mapSize) : "", g.startAge ? ageName(g.startAge) : "" ].filter(Boolean).join(" · "), subBits = [];
+  settings && subBits.push(settings);
+  const when = fmtDate(g.updated);
+  when && subBits.push(when), subBits.length && mid.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", subBits.join("  ·  "))), 
+  row.appendChild(mid);
+  const right = el("div", "display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;min-width:11rem"), outcomeRow = el("div", "display:flex;align-items:center;margin-bottom:5px");
+  if ("victory" === g.outcome && g.result && g.result.victoryClass) {
+    const vb = makeVictoryBadge(g.result.victoryClass, 90);
+    vb && (vb.style.marginRight = "13px", outcomeRow.appendChild(vb));
+  } else if ("defeat" === g.outcome) {
+    const def = el("div", "width:66px;height:66px;border-radius:" + Math.round(33) + "px;background:#3A2222;border:1px solid #D96B6B;margin-right:13px;flex-shrink:0;box-sizing:border-box");
+    outcomeRow.appendChild(def);
+  }
+  outcomeRow.appendChild(el("div", "color:" + function(g) {
+    return "victory" === g.outcome ? "#6BCB77" : "defeat" === g.outcome ? "#D96B6B" : "#B7A987";
+  }(g) + ";font-size:1.49rem;font-weight:600;white-space:nowrap", outcomeText(g))), 
+  right.appendChild(outcomeRow);
+  const statsLine = el("div", "display:flex;align-items:center");
+  null != g.score && statsLine.appendChild(el("div", "color:#FFD98A;font-size:1.43rem;margin-right:19px;white-space:nowrap", L("LOC_CHRONICLE_HOF_PTS", Math.round(g.score))));
+  const tl = turnsLabel(g);
+  return tl && statsLine.appendChild(el("div", "color:#B7A987;font-size:1.38rem;white-space:nowrap", tl)), 
+  statsLine.children.length && right.appendChild(statsLine), row.appendChild(right), 
+  row;
+}
+
+function renderHistory(body, games, openDetail, manage, restore) {
+  const showManage = !!(manage && manage.erasable > 0), managing = showManage && manage.on, slots = [], topRows = [];
+  if (showManage && topRows.push(manageLine(managing ? function(est) {
+    const text = storedLine(est.bytes, est.limitBytes);
+    return el("div", "font-size:1.38rem;padding:0 23px;" + (storageProblem(est) ? "color:" + PROBLEM_RED + ";font-weight:700" : "color:#C9BFA6"), text);
+  }(manage.estimate) : null, hofButton(L(manage.on ? "LOC_CHRONICLE_HOF_DONE" : "LOC_CHRONICLE_HOF_MANAGE"), manage.toggle), slots)), 
+  restore && !managing) {
+    const btn = hofButton(L("LOC_CHRONICLE_HOF_RESTORE"), restore.open);
+    if (topRows.length) {
+      const slot = manageSlot(btn);
+      slots.push(slot), topRows[0].insertBefore(slot, topRows[0].lastChild);
+    } else topRows.push(manageLine(null, btn, slots));
+  }
+  const selSlots = [], paintSelection = () => {
+    for (const s of selSlots) s.style.display = manage.selectedCount() > 0 ? "flex" : "none";
+  };
+  if (managing) {
+    const resetLine = manageLine(null, hofButton(L("LOC_CHRONICLE_HOF_RESET"), manage.requestReset), slots), acts = manage.canExport ? [ [ "LOC_CHRONICLE_HOF_EXPORT", manage.requestExport ] ] : [];
+    acts.push([ "LOC_CHRONICLE_HOF_DELETE", manage.requestDelete ]);
+    for (const [key, fn] of acts) {
+      const slot = manageSlot(hofButton(L(key), fn));
+      slots.push(slot), selSlots.push(slot), resetLine.insertBefore(slot, resetLine.lastChild);
+    }
+    paintSelection(), topRows.push(resetLine);
+  }
+  if (restore && restore.fresh > 0 && !managing && topRows.push(noticeBox(L("LOC_CHRONICLE_RESTORE_TITLE"), 1 === restore.fresh ? L("LOC_CHRONICLE_RESTORE_BODY_ONE") : L("LOC_CHRONICLE_RESTORE_BODY_N", restore.fresh), !1)), 
+  showManage) {
+    const est = manage.estimate;
+    if (storageProblem(est)) topRows.push(function(est) {
+      const over = est.limitBytes > 0 && est.bytes > est.limitBytes, line = over ? keeperLimitLine(est.limitBytes, est.bytes) + "[N]" + deleteNeedText(est.pending > 0 ? "LOC_CHRONICLE_HOF_PENDING_NEED" : "LOC_CHRONICLE_HOF_DELETE_NEED", 3, est.bytes, est.limitBytes) : L("LOC_CHRONICLE_HOF_DELETE_TO_SAVE");
+      return noticeBox(L("LOC_CHRONICLE_SAVE_REFUSED_TITLE"), line, !0);
+    }(est)); else {
+      const level = storageLevel(est.bytes, est.limitBytes);
+      level > 0 && topRows.push(function(level, bytes, keeperLimitBytes) {
+        return noticeBox(L(level >= 2 ? "LOC_CHRONICLE_STORAGE_HARD_TITLE" : "LOC_CHRONICLE_STORAGE_SOFT_TITLE"), storageWarningLine(level, bytes, keeperLimitBytes), level >= 2);
+      }(level, est.bytes, est.limitBytes));
+    }
+  }
+  if (!games.length) {
+    for (const r of topRows) body.appendChild(r);
+    return body.appendChild(el("div", "color:#C9BFA6;text-align:center;padding:3rem;font-size:1.78rem", L("LOC_CHRONICLE_HOF_NO_GAMES"))), 
+    void sizeSlotsToClose(slots, manage && manage.closeEl);
+  }
+  const list = el("div", "display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:auto;width:100%;box-sizing:border-box");
+  for (const r of topRows) body.appendChild(r);
+  for (const g of games) {
+    const row = historyCard(g, () => openDetail(g));
+    if (managing) {
+      const cell = el("div", "display:flex;flex-direction:column;align-items:stretch");
+      if (manage.isLive(g)) cell.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;text-align:center", L("LOC_CHRONICLE_HOF_CURRENT_GAME"))); else {
+        const sel = hofButton(L("LOC_CHRONICLE_HOF_SELECT"), () => {
+          paintSelect(manage.toggleSelect(g)), paintSelection();
+        }), paintSelect = on => {
+          const lab = sel.querySelector(".ozq-btn-label");
+          lab && (lab.textContent = L(on ? "LOC_CHRONICLE_HOF_SELECTED" : "LOC_CHRONICLE_HOF_SELECT")), 
+          highlightButton(sel, on), row.ozqBorder = on ? SELECTED_RED : null, row.style.borderColor = on ? SELECTED_RED : "#4A3F32";
+        };
+        paintSelect(manage.isSelected(g)), cell.appendChild(sel);
+      }
+      null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.stored, g.id)), cell.appendChild(el("div", "color:#8A7F63;font-size:1.13rem;text-align:center;margin-top:5px", fmtStoredSize(g.storedBytes))), 
+      list.appendChild(manageLine(row, cell, slots));
+    } else list.appendChild(row);
+  }
+  body.appendChild(list), sizeSlotsToClose(slots, manage && manage.closeEl);
+}
+
+function restoreFit(rs) {
+  let add = 0;
+  for (const g of rs.cards) rs.selected.has(g.id) && (add += JSON.stringify(g.id).length + 2 + g.storedBytes);
+  const est = rs.estimate, limit = est.limitBytes, total = est.bytes + add, p = storagePrecise(total, limit);
+  return {
+    add: add,
+    total: total,
+    limit: limit,
+    text: add ? limit > 0 ? L("LOC_CHRONICLE_HOF_RESTORE_SIZE_KEEPER", fmtStoredSize(add, p), fmtStoredSize(total, p), fmtStoredSize(limit, p)) : L("LOC_CHRONICLE_HOF_RESTORE_SIZE", fmtStoredSize(add, p), fmtStoredSize(total, p)) : storedLine(est.bytes, limit),
+    over: limit > 0 && total > limit,
+    warn: !(limit > 0) && total > OWN_LIMIT_BYTES
+  };
+}
+
+const SELECTED_RED = "#C8453A", SELECTED_GOLD = "#FFD98A";
+
+function storageProblem(est) {
+  return est.limitBytes > 0 && est.bytes > est.limitBytes || est.refused || est.pending > 0;
+}
+
+const PROBLEM_RED = "#FF8A7A";
+
+function optionsStorageBox() {
+  return storageProblem(storageEstimate()) ? noticeBox(L("LOC_CHRONICLE_SAVE_REFUSED_TITLE"), L("LOC_CHRONICLE_OPT_SETTINGS_LOST"), !0) : null;
+}
+
+function noticeBox(headline, line, red) {
+  const text = red ? "#FFD2C8" : "#E8DFC6", box = el("div", "display:flex;flex-direction:column;" + (red ? "background:rgba(110,24,20,0.55);border:2px solid #C8453A;" : "background:rgba(58,50,34,0.55);border:2px solid #8A7F63;") + "padding:13px 23px;margin-bottom:13px;flex-shrink:0;box-sizing:border-box;width:100%");
+  return box.appendChild(el("div", "color:" + text + ";font-size:1.49rem;font-weight:700", headline)), 
+  String(line).split("[N]").forEach((part, i) => {
+    box.appendChild(el("div", "color:" + text + ";font-size:1.38rem;margin-top:" + (i ? 2 : 6) + "px", part));
+  }), box;
+}
+
 function openHof(opts) {
-  opts = opts || {}, destroyHofDom(), installFrontInputHandler(hofInputHandler);
+  const notice = (opts = opts || {}).notice;
+  notice && delete (opts = Object.assign({}, opts)).notice, destroyHofDom(), installFrontInputHandler(hofInputHandler);
   const games = function() {
     const c = loadContainer();
     if (!c || !c.games) return [];
-    const out = [];
+    const out = [], seen = new Set;
+    let liveId = null;
+    if (IS_GAME) try {
+      const api = globalThis.ozqChronicleLog;
+      liveId = api && "function" == typeof api.liveGameId ? api.liveGameId() : null;
+    } catch (e) {}
     for (const id in c.games) {
-      const g = c.games[id];
-      if (!g || !g.ages) continue;
-      const s = summarizeGame(id, g);
-      isHofEligible(s) && out.push(s);
+      const stored = c.games[id];
+      if (!hasGameData(stored)) continue;
+      seen.add(id);
+      let hit = id === liveId ? null : summaryCache.get(id);
+      if (!hit || hit.u !== stored.updated) {
+        let s;
+        try {
+          s = summarizeGame(id, hofSummaryView(stored));
+        } catch (e) {
+          summaryCache.delete(id), err(`game ${id} did not summarise: ${e && e.message}`);
+          continue;
+        }
+        hit = {
+          u: stored.updated,
+          s: isHofEligible(s) ? s : null
+        }, id !== liveId && summaryCache.set(id, hit);
+      }
+      hit.s && out.push(Object.assign({}, hit.s, {
+        stored: stored
+      }));
     }
+    for (const id of summaryCache.keys()) seen.has(id) || summaryCache.delete(id);
     return out.sort((a, b) => (b.updated || 0) - (a.updated || 0)), out;
   }(), root = document.createElement("div");
   root.id = OVERLAY_ID, noteOverlayOpened(OVERLAY_ID);
@@ -698,55 +994,138 @@ function openHof(opts) {
     const tl = turnsLabel(g);
     tl && bits.push(tl), g.diff && bits.push(typeNameOrUnknown(g.diff)), g.mapSize && bits.push(typeNameOrUnknown(g.mapSize));
     const when = fmtDate(g.updated);
-    when && bits.push(when), api.openForStore(g.store, {
+    when && bits.push(when), api.openForStore(function(g) {
+      return g.full || (g.full = decodeGame(g.stored)), g.full;
+    }(g), {
       title: L("LOC_HOF_VIEWDETAILS"),
       caption: bits.join("  ·  ")
     });
   }
   let manageOn = !0 === opts.manage;
-  function historyManage() {
-    const ops = function() {
-      if (!IS_GAME) return {
-        liveId: null,
-        deleteGame: deleteGameDirect,
-        resetGames: resetGamesDirect
-      };
-      let api = null;
+  const selected = new Set;
+  let candidates, restoreOn = !0 === opts.restore, restoreView = null;
+  function backupList() {
+    return void 0 === candidates && (candidates = function() {
       try {
-        api = globalThis.ozqChronicleLog || null;
-      } catch (e) {}
-      return api && "function" == typeof api.deleteGame && "function" == typeof api.resetGames ? {
-        liveId: api.liveGameId(),
-        deleteGame: api.deleteGame,
-        resetGames: api.resetGames
-      } : null;
-    }();
+        return restoreCandidates(loadShared().container, pendingDeleteIds());
+      } catch (e) {
+        return err(`restore listing threw: ${e && e.message}`), null;
+      }
+    }()), candidates ? candidates.list : null;
+  }
+  function historyManage() {
+    const ops = gameStoreOps();
     if (!ops) return null;
     const erasable = function(liveId) {
       const c = loadContainer();
       return c ? Object.keys(c.games).filter(id => id !== liveId) : [];
-    }(ops.liveId), reopen = () => openHof(Object.assign({}, opts, {
+    }(ops.liveId), reopen = notice => openHof(Object.assign({}, opts, {
       tab: "history",
-      manage: !0
-    }));
+      manage: !0,
+      notice: notice
+    })), pickedGames = () => games.filter(g => selected.has(g.id));
+    function deletePicked(ids, notice) {
+      ops.deleteGames(ids) || err(`delete of ${ids.length} game(s) not saved yet (pending)`), 
+      reopen(notice);
+    }
+    function exportPicked(picked) {
+      let start = 1;
+      try {
+        start = Number(loadShared().container.exN) || 1;
+      } catch (e) {}
+      const r = exportGames(picked.map(g => ({
+        gid: g.id,
+        g: g.stored
+      })), start);
+      return r.ok && ops.noteExportNext && !ops.noteExportNext(r.next) && err(`export: next number ${r.next} not saved`), 
+      r;
+    }
+    function exportNotice(r) {
+      return {
+        title: 1 === r.games ? L("LOC_CHRONICLE_HOF_EXPORTED_ONE") : L("LOC_CHRONICLE_HOF_EXPORTED_N", r.games),
+        lines: [ L("LOC_CHRONICLE_HOF_EXPORT_WHERE"), pathLine(r.path), r.install ? L("LOC_CHRONICLE_HOF_EXPORT_UNINSTALL") : "" ],
+        more: {
+          wide: !0,
+          buttons: [ {
+            label: L("LOC_CHRONICLE_HOF_COPY_PATH"),
+            keep: !0,
+            onClick(b) {
+              let ok = !1;
+              try {
+                UI.setClipboardText(r.path), ok = !0;
+              } catch (e) {
+                err(`copy path failed: ${e && e.message}`);
+              }
+              const lab = b.querySelector(".ozq-btn-label");
+              ok && lab && (lab.textContent = L("LOC_CHRONICLE_HOF_COPIED"));
+            }
+          } ]
+        }
+      };
+    }
+    function failNotice(deleting) {
+      return {
+        title: L("LOC_CHRONICLE_HOF_EXPORT_FAILED_TITLE"),
+        lines: [ L("LOC_CHRONICLE_HOF_EXPORT_FAILED"), deleting ? L("LOC_CHRONICLE_HOF_EXPORT_NOTHING_DELETED") : "" ]
+      };
+    }
+    const showNotice = n => openConfirm(root, n.title, n.lines, null, null, null, n.more);
     return {
       on: manageOn,
       toggle() {
-        manageOn = !manageOn, showTab("history");
+        manageOn = !manageOn, restoreOn = !1, selected.clear(), showTab("history");
       },
       erasable: erasable.length,
-      storedBytes: storedRowBytes(),
+      estimate: storageEstimate(),
       isLive: g => null != ops.liveId && g.id === ops.liveId,
       closeEl: closeBtn,
-      requestDelete(g) {
-        openConfirm(root, L("LOC_CHRONICLE_HOF_DELETE_TITLE"), [ confirmGameCard(g), L("LOC_CHRONICLE_HOF_DELETE_BODY") ], L("LOC_CHRONICLE_HOF_DELETE"), () => {
-          ops.deleteGame(g.id) || err(`delete ${g.id} failed`), reopen();
-        });
+      isSelected: g => selected.has(g.id),
+      toggleSelect: g => (selected.has(g.id) ? selected.delete(g.id) : selected.add(g.id), 
+      selected.has(g.id)),
+      selectedCount: () => selected.size,
+      canExport: exportAvailable(),
+      requestDelete() {
+        const picked = pickedGames();
+        picked.length && function(picked) {
+          const ids = picked.map(g => g.id);
+          let lines, cards = null;
+          if (1 === picked.length) lines = [ confirmGameCard(picked[0]), L("LOC_CHRONICLE_HOF_DELETE_BODY") ]; else {
+            let bytes = 0;
+            for (const g of picked) null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.stored, g.id)), 
+            bytes += g.storedBytes;
+            lines = [ L("LOC_CHRONICLE_HOF_DELETE_N_BODY", picked.length, fmtStoredSize(bytes)) ], 
+            cards = picked.map(confirmGameCard);
+          }
+          const canExport = exportAvailable();
+          canExport && lines.push(L("LOC_CHRONICLE_HOF_DELETE_EXPORT_HINT"));
+          const more = canExport ? {
+            buttons: [ {
+              label: L("LOC_CHRONICLE_HOF_EXPORT_DELETE"),
+              color: SELECTED_GOLD,
+              onClick() {
+                const r = exportPicked(picked);
+                r.ok ? deletePicked(ids, exportNotice(r)) : showNotice(failNotice(!0));
+              }
+            } ]
+          } : null;
+          openConfirm(root, 1 === picked.length ? L("LOC_CHRONICLE_HOF_DELETE_TITLE") : L("LOC_CHRONICLE_HOF_DELETE_N_TITLE", picked.length), lines, L("LOC_CHRONICLE_HOF_DELETE"), () => deletePicked(ids), cards, more);
+        }(picked);
+      },
+      requestExport() {
+        const picked = pickedGames();
+        picked.length && function(picked) {
+          const one = 1 === picked.length;
+          openConfirm(root, one ? L("LOC_CHRONICLE_HOF_EXPORT_TITLE") : L("LOC_CHRONICLE_HOF_EXPORT_N_TITLE", picked.length), one ? [ confirmGameCard(picked[0]) ] : [], L("LOC_CHRONICLE_HOF_EXPORT"), () => {
+            const r = exportPicked(picked);
+            showNotice(r.ok ? exportNotice(r) : failNotice(!1));
+          }, one ? null : picked.map(confirmGameCard));
+        }(picked);
       },
       requestReset() {
         const n = erasable.length;
         openConfirm(root, L("LOC_CHRONICLE_HOF_RESET_TITLE"), [ 1 === n ? L("LOC_CHRONICLE_HOF_RESET_BODY_ONE") : L("LOC_CHRONICLE_HOF_RESET_BODY_N", n), null != ops.liveId ? L("LOC_CHRONICLE_HOF_RESET_KEEPS_LIVE") : "" ], L("LOC_CHRONICLE_HOF_RESET"), () => {
-          err(`reset: erased ${ops.resetGames()} of ${n} game(s)`), reopen();
+          const erased = ops.resetGames();
+          erased === n || err(`reset: erased ${erased} of ${n} game(s)`), reopen();
         });
       }
     };
@@ -882,62 +1261,106 @@ function openHof(opts) {
       const byKills = games.filter(g => null != g.unitsKilled && g.unitsKilled > 0).slice().sort((a, b) => b.unitsKilled - a.unitsKilled).slice(0, 10);
       byKills.length && rankBoard(L("LOC_CHRONICLE_HOF_MOST_KILLS"), "", byKills, g => String(g.unitsKilled), "#D96B6B"), 
       body.appendChild(boards);
-    }(body, games, openDetail) : "history" === id ? function(body, games, openDetail, manage) {
-      const showManage = !!(manage && manage.erasable > 0), managing = showManage && manage.on, slots = [], topRows = [];
-      if (showManage && topRows.push(manageLine(null, hofButton(L(manage.on ? "LOC_CHRONICLE_HOF_DONE" : "LOC_CHRONICLE_HOF_MANAGE"), manage.toggle), slots)), 
-      managing && topRows.push(manageLine(null, hofButton(L("LOC_CHRONICLE_HOF_RESET"), manage.requestReset), slots)), 
-      !games.length) {
-        for (const r of topRows) body.appendChild(r);
-        return body.appendChild(el("div", "color:#C9BFA6;text-align:center;padding:3rem;font-size:1.78rem", L("LOC_CHRONICLE_HOF_NO_GAMES"))), 
-        void sizeSlotsToClose(slots, manage && manage.closeEl);
-      }
+    }(body, games, openDetail) : "history" === id ? restoreOn ? function(body, rs) {
+      const slots = [], sizeLine = el("div", "font-size:1.38rem;padding:0 23px;color:#C9BFA6"), top = manageLine(sizeLine, hofButton(L("LOC_CHRONICLE_HOF_DONE"), rs.done), slots), acts = [ hofButton(L("LOC_CHRONICLE_HOF_RESTORE_SELECTED"), rs.restore), hofButton(L("LOC_CHRONICLE_HOF_IGNORE_SELECTED"), rs.ignore) ].map(b => {
+        const slot = manageSlot(b);
+        return slots.push(slot), top.insertBefore(slot, top.lastChild), slot;
+      });
+      body.appendChild(top);
+      const boxHolder = el("div", "display:flex;flex-direction:column;flex-shrink:0;width:100%");
+      body.appendChild(boxHolder);
+      const paint = () => {
+        const f = restoreFit(rs);
+        for (const a of acts) a.style.display = rs.selected.size ? "flex" : "none";
+        sizeLine.textContent = f.text, sizeLine.style.color = f.over ? PROBLEM_RED : "#C9BFA6", 
+        sizeLine.style.fontWeight = f.over ? "700" : "400", boxHolder.textContent = "", 
+        rs.failed && boxHolder.appendChild(noticeBox(L("LOC_CHRONICLE_SAVE_REFUSED_TITLE"), L("LOC_CHRONICLE_HOF_RESTORE_FAILED"), !0)), 
+        f.over ? boxHolder.appendChild(noticeBox(L("LOC_CHRONICLE_HOF_RESTORE_TOO_BIG_TITLE"), keeperLimitLine(f.limit, f.total) + "[N]" + L("LOC_CHRONICLE_HOF_RESTORE_TOO_BIG"), !0)) : f.warn && boxHolder.appendChild(noticeBox(L("LOC_CHRONICLE_STORAGE_HARD_TITLE"), L("LOC_CHRONICLE_STORAGE_OWN_LIMIT", fmtStoredSize(OWN_LIMIT_BYTES)), !1));
+      };
+      if (paint(), !rs.cards.length) return body.appendChild(el("div", "color:#C9BFA6;text-align:center;padding:3rem;font-size:1.78rem", L("LOC_CHRONICLE_HOF_RESTORE_NONE"))), 
+      void sizeSlotsToClose(slots, rs.closeEl);
       const list = el("div", "display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:auto;width:100%;box-sizing:border-box");
-      for (const r of topRows) list.appendChild(r);
-      for (const g of games) {
-        const row = makeCard({
-          pad: "19px 23px",
-          clickable: !0,
-          onClick: () => openDetail(g)
-        });
-        row.style.marginBottom = "13px", row.style.width = "100%", row.appendChild(makeLeaderPortrait(g.leader, 112));
-        const mid = el("div", "display:flex;flex-direction:column;min-width:0;flex:1 1 auto;margin:0 23px"), titleLine = el("div", "display:flex;align-items:center;min-width:0;margin-bottom:5px");
-        if (titleLine.appendChild(el("div", "color:#F0E6D2;font-size:1.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", leaderName(g.leader))), 
-        g.primaryCiv) {
-          const civSym = makeCivSymbol(g.primaryCiv, 66);
-          civSym.style.marginLeft = "16px", civSym.style.border = "none", civSym.style.background = "transparent", 
-          titleLine.appendChild(civSym), titleLine.appendChild(el("div", "color:#B7A987;font-size:1.46rem;margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", civName(g.primaryCiv)));
-        }
-        mid.appendChild(titleLine);
-        const settings = [ g.diff ? typeNameOrUnknown(g.diff) : "", g.mapSize ? typeNameOrUnknown(g.mapSize) : "", g.startAge ? ageName(g.startAge) : "" ].filter(Boolean).join(" · "), subBits = [];
-        settings && subBits.push(settings);
-        const when = fmtDate(g.updated);
-        when && subBits.push(when), subBits.length && mid.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", subBits.join("  ·  "))), 
-        row.appendChild(mid);
-        const right = el("div", "display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;min-width:11rem"), outcomeRow = el("div", "display:flex;align-items:center;margin-bottom:5px");
-        if ("victory" === g.outcome && g.result && g.result.victoryClass) {
-          const vb = makeVictoryBadge(g.result.victoryClass, 90);
-          vb && (vb.style.marginRight = "13px", outcomeRow.appendChild(vb));
-        } else if ("defeat" === g.outcome) {
-          const def = el("div", "width:66px;height:66px;border-radius:" + Math.round(33) + "px;background:#3A2222;border:1px solid #D96B6B;margin-right:13px;flex-shrink:0;box-sizing:border-box");
-          outcomeRow.appendChild(def);
-        }
-        outcomeRow.appendChild(el("div", "color:" + outcomeColor(g) + ";font-size:1.49rem;font-weight:600;white-space:nowrap", outcomeText(g))), 
-        right.appendChild(outcomeRow);
-        const statsLine = el("div", "display:flex;align-items:center");
-        null != g.score && statsLine.appendChild(el("div", "color:#FFD98A;font-size:1.43rem;margin-right:19px;white-space:nowrap", L("LOC_CHRONICLE_HOF_PTS", Math.round(g.score))));
-        const tl = turnsLabel(g);
-        if (tl && statsLine.appendChild(el("div", "color:#B7A987;font-size:1.38rem;white-space:nowrap", tl)), 
-        statsLine.children.length && right.appendChild(statsLine), row.appendChild(right), 
-        managing) {
-          const cell = el("div", "display:flex;flex-direction:column;align-items:stretch");
-          cell.appendChild(manage.isLive(g) ? el("div", "color:#8A7F63;font-size:1.3rem;text-align:center", L("LOC_CHRONICLE_HOF_CURRENT_GAME")) : hofButton(L("LOC_CHRONICLE_HOF_DELETE"), () => manage.requestDelete(g))), 
-          null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.store)), cell.appendChild(el("div", "color:#8A7F63;font-size:1.13rem;text-align:center;margin-top:5px", fmtStoredSize(g.storedBytes))), 
-          list.appendChild(manageLine(row, cell, slots));
-        } else list.appendChild(row);
+      for (const g of rs.cards) {
+        const row = historyCard(g, null), cell = el("div", "display:flex;flex-direction:column;align-items:stretch");
+        g.ignored && cell.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;text-align:center;margin-bottom:5px", L("LOC_CHRONICLE_HOF_IGNORED")));
+        const sel = hofButton(L("LOC_CHRONICLE_HOF_SELECT"), () => {
+          rs.selected.has(g.id) ? rs.selected.delete(g.id) : rs.selected.add(g.id), paintSelect(rs.selected.has(g.id)), 
+          paint();
+        }), paintSelect = on => {
+          const lab = sel.querySelector(".ozq-btn-label");
+          lab && (lab.textContent = L(on ? "LOC_CHRONICLE_HOF_SELECTED" : "LOC_CHRONICLE_HOF_SELECT")), 
+          highlightButton(sel, on), row.style.borderColor = on ? SELECTED_GOLD : "#4A3F32";
+        };
+        paintSelect(rs.selected.has(g.id)), cell.appendChild(sel), cell.appendChild(el("div", "color:#8A7F63;font-size:1.13rem;text-align:center;margin-top:5px", fmtStoredSize(g.storedBytes))), 
+        list.appendChild(manageLine(row, cell, slots));
       }
-      showManage && manage.storedBytes > 5242880 && list.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;text-align:center;padding:6px 23px 13px;flex-shrink:0", L("LOC_CHRONICLE_HOF_TRIM_HINT", Math.round(manage.storedBytes / 1048576)))), 
-      body.appendChild(list), sizeSlotsToClose(slots, manage && manage.closeEl);
-    }(body, games, openDetail, historyManage()) : "triumphs" === id && function(body, games, openDetail) {
+      body.appendChild(list), sizeSlotsToClose(slots, rs.closeEl);
+    }(body, function() {
+      if (restoreView) return restoreView;
+      const ops = gameStoreOps(), cards = [];
+      for (const m of backupList() || []) try {
+        const text = backupGameText(m.file, m.gid);
+        if (!text) {
+          err(`restore: game ${m.gid} not readable from ${m.file}`);
+          continue;
+        }
+        const stored = JSON.parse(text);
+        if (!hasGameData(stored)) continue;
+        cards.push(Object.assign(summarizeGame(m.gid, hofSummaryView(stored)), {
+          id: m.gid,
+          stored: stored,
+          storedBytes: text.length,
+          ignored: m.ignored
+        }));
+      } catch (e) {
+        err(`backup game ${m.gid} did not summarise: ${e && e.message}`);
+      }
+      const rs = restoreView = {
+        cards: cards,
+        selected: new Set(cards.filter(g => !g.ignored).map(g => g.id)),
+        estimate: storageEstimate(),
+        failed: !1,
+        closeEl: closeBtn,
+        done() {
+          restoreOn = !1, restoreView = null, showTab("history");
+        },
+        restore() {
+          if (!ops || !rs.selected.size || restoreFit(rs).over) return;
+          const games = {};
+          for (const g of cards) rs.selected.has(g.id) && (games[g.id] = g.stored);
+          const n = ops.restoreGames(games), line = `restore: ${n} of ${rs.selected.size} selected game(s) saved`;
+          n === rs.selected.size || err(line), n > 0 ? openHof(Object.assign({}, opts, {
+            tab: "history",
+            manage: !1,
+            restore: !1
+          })) : (rs.failed = !0, showTab("history"));
+        },
+        ignore() {
+          if (!ops || !rs.selected.size) return;
+          const ids = Array.from(rs.selected);
+          ops.ignoreBackupGames(ids) || err(`ignore of ${ids.length} game(s) not saved`);
+          for (const g of cards) rs.selected.has(g.id) && (g.ignored = !0);
+          for (const m of backupList() || []) rs.selected.has(m.gid) && (m.ignored = !0);
+          candidates && (candidates.fresh = candidates.list.filter(m => m.bk && !m.ignored).length), 
+          rs.selected.clear(), showTab("history");
+        }
+      };
+      return rs;
+    }()) : renderHistory(body, games, openDetail, historyManage(), function() {
+      if (!fileDirKnown()) return whenFileDir(() => {
+        candidates = void 0, "history" === curTab && !restoreOn && root.parentNode && showTab("history");
+      }), null;
+      const m = backupList();
+      if (!m || !m.length) return null;
+      const ops = gameStoreOps();
+      return ops && "function" == typeof ops.restoreGames ? {
+        count: m.length,
+        fresh: candidates.fresh,
+        open() {
+          manageOn = !1, restoreOn = !0, restoreView = null, showTab("history");
+        }
+      } : null;
+    }()) : "triumphs" === id && function(body, games, openDetail) {
       const st = triumphStatus(games);
       if (!st) return void err("triumphs: table missing");
       const isDone = r => r.native || r.campaigns.length > 0;
@@ -1015,21 +1438,23 @@ function openHof(opts) {
       } catch (e) {}
       return !1;
     }()
-  }, document.body.appendChild(root), showTab(curTab);
+  }, document.body.appendChild(root), showTab(curTab), notice && openConfirm(root, notice.title, notice.lines, null, null, null, notice.more);
 }
 
 try {
   globalThis.ozqChronicleHof = {
     open: openHof,
     close: closeHof,
-    version: "0.35.14"
+    storageBox: optionsStorageBox,
+    version: "0.39.1"
   };
 } catch (e) {
   try {
     window.ozqChronicleHof = {
       open: openHof,
       close: closeHof,
-      version: "0.35.14"
+      storageBox: optionsStorageBox,
+      version: "0.39.1"
     };
   } catch (e2) {}
 }
@@ -1070,7 +1495,14 @@ function injectMainMenuButton(container) {
     btn.setAttribute("type", "big"), btn.setAttribute("centered", "false"), btn.setAttribute("highlight-style", "decorative"), 
     btn.setAttribute("caption", plainMainMenuCaption()), btn.setAttribute("data-tooltip-style", "none"), 
     btn.addEventListener("action-activate", () => {
-      openHof();
+      openHof(), function() {
+        try {
+          const est = storageEstimate(), level = storageLevel(est.bytes, est.limitBytes);
+          level >= 2 && showStorageWarning(level, est.bytes, est.limitBytes, "main-menu-hof");
+        } catch (e) {
+          err(`main menu storage warning threw: ${e && e.message}`);
+        }
+      }();
     });
     const buttons = [];
     for (let i = 0; i < container.children.length; i++) {
@@ -1105,12 +1537,17 @@ scheduleInstall(function() {
     document.addEventListener("keydown", onHofKeydown, !0);
   } catch (e) {}
   const existing = document.querySelector(".main-menu-button-container");
-  if (existing && injectMainMenuButton(existing), !IS_GAME) try {
-    observeBody(mutations => {
-      for (const m of mutations) for (const n of m.addedNodes) inspectNode(n);
-    });
-  } catch (e) {}
-  err("loaded (" + (IS_GAME ? "game" : "shell") + ").");
+  if (existing && injectMainMenuButton(existing), !IS_GAME) {
+    whenDatabase(() => whenFileDir(() => {
+      shellBackupSync("boot"), offerRestoreAtLaunch(0);
+    }));
+    try {
+      observeBody(mutations => {
+        for (const m of mutations) for (const n of m.addedNodes) inspectNode(n);
+      });
+    } catch (e) {}
+  }
+  console.error(`[ozq-chronicle] loaded v0.39.1 (${IS_GAME ? "game" : "shell"})`);
 });
 
 export { };
