@@ -227,9 +227,8 @@ function el(tag, style, text, className) {
 }
 
 function gameTitle(g) {
-  const parts = [];
-  return g.leader && parts.push(leaderName(g.leader)), g.primaryCiv && parts.push(civName(g.primaryCiv)), 
-  parts.length || parts.push(g.id), parts.join(" · ");
+  const parts = [ g.leader ? leaderName(g.leader) : L("LOC_CHRONICLE_HOF_UNKNOWN_LEADER") ];
+  return g.primaryCiv && parts.push(civName(g.primaryCiv)), parts.join(" · ");
 }
 
 function outcomeText(g) {
@@ -771,7 +770,7 @@ function historyCard(g, onClick) {
   });
   row.style.marginBottom = "13px", row.style.width = "100%", row.appendChild(makeLeaderPortrait(g.leader, 112));
   const mid = el("div", "display:flex;flex-direction:column;min-width:0;flex:1 1 auto;margin:0 23px"), titleLine = el("div", "display:flex;align-items:center;min-width:0;margin-bottom:5px");
-  if (titleLine.appendChild(el("div", "color:#F0E6D2;font-size:1.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", leaderName(g.leader))), 
+  if (titleLine.appendChild(el("div", "color:#F0E6D2;font-size:1.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", g.leader ? leaderName(g.leader) : L("LOC_CHRONICLE_HOF_UNKNOWN_LEADER"))), 
   g.primaryCiv) {
     const civSym = makeCivSymbol(g.primaryCiv, 66);
     civSym.style.marginLeft = "16px", civSym.style.border = "none", civSym.style.background = "transparent", 
@@ -781,15 +780,16 @@ function historyCard(g, onClick) {
   const settings = [ g.diff ? typeNameOrUnknown(g.diff) : "", g.mapSize ? typeNameOrUnknown(g.mapSize) : "", g.startAge ? ageName(g.startAge) : "" ].filter(Boolean).join(" · "), subBits = [];
   settings && subBits.push(settings);
   const when = fmtDate(g.updated);
-  when && subBits.push(when), subBits.length && mid.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", subBits.join("  ·  "))), 
+  when && subBits.push(when), isHofEligible(g) || (null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.stored, g.id)), 
+  subBits.push(fmtStoredSize(g.storedBytes))), subBits.length && mid.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", subBits.join("  ·  "))), 
   row.appendChild(mid);
   const right = el("div", "display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;min-width:11rem"), outcomeRow = el("div", "display:flex;align-items:center;margin-bottom:5px");
   if ("victory" === g.outcome && g.result && g.result.victoryClass) {
     const vb = makeVictoryBadge(g.result.victoryClass, 90);
     vb && (vb.style.marginRight = "13px", outcomeRow.appendChild(vb));
   } else if ("defeat" === g.outcome) {
-    const def = el("div", "width:66px;height:66px;border-radius:" + Math.round(33) + "px;background:#3A2222;border:1px solid #D96B6B;margin-right:13px;flex-shrink:0;box-sizing:border-box");
-    outcomeRow.appendChild(def);
+    const def = makeIcon("url('blp:ntf_player_defeated')", Math.round(90 * .7));
+    def.style.marginRight = "13px", outcomeRow.appendChild(def);
   }
   outcomeRow.appendChild(el("div", "color:" + function(g) {
     return "victory" === g.outcome ? "#6BCB77" : "defeat" === g.outcome ? "#D96B6B" : "#B7A987";
@@ -906,7 +906,7 @@ function noticeBox(headline, line, red) {
 function openHof(opts) {
   const notice = (opts = opts || {}).notice;
   notice && delete (opts = Object.assign({}, opts)).notice, destroyHofDom(), installFrontInputHandler(hofInputHandler);
-  const games = function() {
+  const allStored = function() {
     const c = loadContainer();
     if (!c || !c.games) return [];
     const out = [], seen = new Set;
@@ -930,16 +930,16 @@ function openHof(opts) {
         }
         hit = {
           u: stored.updated,
-          s: isHofEligible(s) ? s : null
+          s: s
         }, id !== liveId && summaryCache.set(id, hit);
       }
-      hit.s && out.push(Object.assign({}, hit.s, {
+      out.push(Object.assign({}, hit.s, {
         stored: stored
       }));
     }
     for (const id of summaryCache.keys()) seen.has(id) || summaryCache.delete(id);
     return out.sort((a, b) => (b.updated || 0) - (a.updated || 0)), out;
-  }(), root = document.createElement("div");
+  }(), games = allStored.filter(isHofEligible), root = document.createElement("div");
   root.id = OVERLAY_ID, noteOverlayOpened(OVERLAY_ID);
   try {
     refreshEngineKeyMap("hof-open");
@@ -1023,7 +1023,7 @@ function openHof(opts) {
       tab: "history",
       manage: !0,
       notice: notice
-    })), pickedGames = () => games.filter(g => selected.has(g.id));
+    })), pickedGames = () => allStored.filter(g => selected.has(g.id));
     function deletePicked(ids, notice) {
       ops.deleteGames(ids) || err(`delete of ${ids.length} game(s) not saved yet (pending)`), 
       reopen(notice);
@@ -1346,7 +1346,7 @@ function openHof(opts) {
         }
       };
       return rs;
-    }()) : renderHistory(body, games, openDetail, historyManage(), function() {
+    }()) : renderHistory(body, allStored, openDetail, historyManage(), function() {
       if (!fileDirKnown()) return whenFileDir(() => {
         candidates = void 0, "history" === curTab && !restoreOn && root.parentNode && showTab("history");
       }), null;
@@ -1446,7 +1446,7 @@ try {
     open: openHof,
     close: closeHof,
     storageBox: optionsStorageBox,
-    version: "0.39.1"
+    version: "0.39.3"
   };
 } catch (e) {
   try {
@@ -1454,7 +1454,7 @@ try {
       open: openHof,
       close: closeHof,
       storageBox: optionsStorageBox,
-      version: "0.39.1"
+      version: "0.39.3"
     };
   } catch (e2) {}
 }
@@ -1547,7 +1547,7 @@ scheduleInstall(function() {
       });
     } catch (e) {}
   }
-  console.error(`[ozq-chronicle] loaded v0.39.1 (${IS_GAME ? "game" : "shell"})`);
+  console.error(`[ozq-chronicle] loaded v0.39.3 (${IS_GAME ? "game" : "shell"})`);
 });
 
 export { };
