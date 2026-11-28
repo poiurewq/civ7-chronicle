@@ -342,14 +342,55 @@ const AGE_CODEC_KEYS = {
   p: 1,
   np: 1,
   r: 1,
-  nr: 1
-};
+  nr: 1,
+  fs: 1,
+  bk: 1,
+  bp: 1
+}, isCount = v => Number.isInteger(v) && v > 0;
+
+function encodeBd(bd) {
+  if (!bd || "object" != typeof bd) return null;
+  const ts = Object.keys(bd).map(Number);
+  if (ts.some(t => !(t >= 0 && Number.isInteger(t)))) return null;
+  ts.sort((x, y) => x - y);
+  const k = [], kix = {}, p = {}, last = {};
+  for (const t of ts) {
+    const d = bd[t];
+    if (!d || "object" != typeof d) return null;
+    for (const field in d) {
+      if (!d[field] || "object" != typeof d[field]) return null;
+      for (const pid in d[field]) {
+        const m = d[field][pid];
+        if (!m || "object" != typeof m) return null;
+        for (const type in m) {
+          if (!isCount(m[type])) return null;
+          type in kix || (kix[type] = k.length, k.push(type));
+          const f = p[field] || (p[field] = {}), key = field + " " + pid, item = t - (last[key] || 0) + "." + kix[type] + (m[type] > 1 ? "*" + m[type] : "");
+          f[pid] = null == f[pid] ? item : f[pid] + "," + item, last[key] = t;
+        }
+      }
+    }
+  }
+  return {
+    bk: k,
+    bp: p
+  };
+}
+
+const isFp = v => "string" == typeof v && /^[0-9a-f]{6}$/.test(v);
 
 function encodeAge(a) {
   if (!a || "object" != typeof a) return a;
   const out = {};
   for (const key in a) if ("turns" !== key) {
     if (key in AGE_CODEC_KEYS) return a;
+    if ("bd" === key) {
+      const e = encodeBd(a.bd);
+      if (e) {
+        Object.assign(out, e);
+        continue;
+      }
+    }
     out[key] = "bt" === key ? encodeBt(a[key]) : a[key];
   }
   const turns = a.turns;
@@ -397,7 +438,15 @@ function encodeAge(a) {
       }
     }
   }
-  out.n = packColumn(ts), out.k = k, out.p = {};
+  out.n = packColumn(ts);
+  const tf = a.tf;
+  if (tf && "object" == typeof tf && ts.some(t => isFp(tf[t]))) {
+    out.fs = ts.map(t => isFp(tf[t]) ? tf[t] : "------").join("");
+    const rest = {};
+    for (const tk in tf) (!isFp(tf[tk]) || ts.indexOf(Number(tk)) < 0 || String(Number(tk)) !== tk) && (rest[tk] = tf[tk]);
+    Object.keys(rest).length ? out.tf = rest : delete out.tf;
+  }
+  out.k = k, out.p = {};
   for (const pid of pids) {
     const cols = k.map(() => new Array(n).fill(null));
     rows.forEach((row, i) => {
@@ -430,11 +479,32 @@ function encodeAge(a) {
 function decodeAge(e, only) {
   if (!e || "object" != typeof e) return e;
   const a = {};
-  for (const key in e) key in AGE_CODEC_KEYS || ("bt" !== key ? a[key] = e[key] : only || (a.bt = decodeBt(e.bt)));
-  if ("string" != typeof e.n) return only ? Object.assign(a, {
+  for (const key in e) key in AGE_CODEC_KEYS || ("bt" !== key ? (!only || "tf" !== key && "bd" !== key && "sv" !== key) && (a[key] = e[key]) : only || (a.bt = decodeBt(e.bt)));
+  if (!only && Array.isArray(e.bk) && (a.bd = function(k, p) {
+    const bd = {};
+    for (const field in p || {}) for (const pid in p[field]) {
+      let t = 0;
+      for (const item of String(p[field][pid]).split(",")) {
+        const m = /^(\d+)\.(\d+)(?:\*(\d+))?$/.exec(item);
+        if (!m) continue;
+        t += Number(m[1]);
+        const d = bd[t] || (bd[t] = {}), f = d[field] || (d[field] = {});
+        (f[pid] || (f[pid] = {}))[k[Number(m[2])]] = m[3] ? Number(m[3]) : 1;
+      }
+    }
+    return bd;
+  }(e.bk, e.bp)), "string" != typeof e.n) return only ? Object.assign(a, {
     turns: e.turns
   }) : a;
-  const ts = unpackColumn(e.n), n = ts.length, np = e.np ? unpackColumn(e.np) : null, nr = e.nr && !only ? unpackColumn(e.nr) : null, rows = ts.map((t, i) => {
+  const ts = unpackColumn(e.n), n = ts.length;
+  if (!only && "string" == typeof e.fs) {
+    const tf = a.tf = Object.assign({}, e.tf);
+    ts.forEach((t, i) => {
+      const f = e.fs.substr(6 * i, 6);
+      "------" !== f && (tf[t] = f);
+    });
+  }
+  const np = e.np ? unpackColumn(e.np) : null, nr = e.nr && !only ? unpackColumn(e.nr) : null, rows = ts.map((t, i) => {
     const row = {
       t: t
     };
@@ -587,6 +657,36 @@ function unpackGame(e) {
   };
   for (const key in head) isSummaryOnly(key) || (out[key] = head[key]);
   return Object.assign(out, unpackBlock(e.z));
+}
+
+function posCmp(a, b) {
+  return a.ci - b.ci || a.t - b.t;
+}
+
+function prevRowP(g, ak, t) {
+  const lastP = (b, below) => {
+    let bt = -1, bp = null;
+    for (const tk in b && b.turns || {}) {
+      const n = Number(tk);
+      n < below && n > bt && b.turns[tk].p && (bt = n, bp = b.turns[tk].p);
+    }
+    return bp;
+  }, a = g.ages[ak], here = lastP(a, t);
+  if (here) return here;
+  const ci = a && null != a.ci ? a.ci : -1;
+  let pa = null, pc = -1 / 0;
+  for (const k in g.ages) {
+    const b = g.ages[k], bc = b && null != b.ci ? b.ci : -1;
+    k !== ak && bc < ci && bc > pc && (pa = b, pc = bc);
+  }
+  return pa ? lastP(pa, 1 / 0) : null;
+}
+
+function typedSum(d, field, pid) {
+  let n = 0;
+  const m = field && d && d[field] && d[field][pid];
+  for (const type in m || {}) n += m[type];
+  return n;
 }
 
 function hasGameData(g) {
@@ -1899,6 +1999,92 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
     const pid = metaLocalPid(e && e.meta);
     return null != pid ? gameSummaryView(e, pid, SUMMARY_FIELDS) : decodeGame(e);
   },
+  FORK_SEP: "~",
+  campaignBranchIds: function(c, rootId) {
+    const out = [];
+    if (!c || !c.games) return out;
+    void 0 !== c.games[rootId] && out.push(rootId);
+    const pre = rootId + "~";
+    for (const gid in c.games) 0 === gid.indexOf(pre) && void 0 !== c.games[gid] && out.push(gid);
+    return out;
+  },
+  nextForkId: function(c, rootId) {
+    const pre = rootId + "~";
+    let n = 0;
+    for (const gid in c && c.games || {}) if (0 === gid.indexOf(pre)) {
+      const k = Number(gid.slice(pre.length));
+      k > n && (n = k);
+    }
+    return pre + (n + 1);
+  },
+  posCmp: posCmp,
+  lastRowPos: function(g) {
+    let best = null;
+    for (const ak in g && g.ages || {}) {
+      const a = g.ages[ak];
+      if (!a || !a.turns) continue;
+      const ci = null != a.ci ? a.ci : -1;
+      for (const tk in a.turns) {
+        const pos = {
+          ci: ci,
+          t: Number(tk)
+        };
+        (!best || posCmp(pos, best) > 0) && (best = pos);
+      }
+    }
+    return best;
+  },
+  truncateGameAt: function(g, ci, t) {
+    const out = JSON.parse(JSON.stringify(g)), dropped = [];
+    for (const ak in out.ages || {}) {
+      const a = out.ages[ak], aci = a && null != a.ci ? a.ci : -1;
+      if (aci > ci) {
+        if (a && a.bd) for (const tk in a.bd) dropped.push(a.bd[tk]);
+        delete out.ages[ak];
+      } else if (aci === ci && a) for (const key of [ "turns", "tf", "bd", "sv" ]) for (const tk in a[key] || {}) Number(tk) > t && ("bd" === key && dropped.push(a.bd[tk]), 
+      delete a[key][tk]);
+    }
+    for (const d of dropped) for (const field in d || {}) {
+      const tot = out[field];
+      if (tot) for (const pid in d[field]) {
+        const row = tot[pid];
+        if (row) for (const type in d[field][pid]) {
+          const v = (row[type] || 0) - d[field][pid][type];
+          v > 0 ? row[type] = v : delete row[type];
+        }
+      }
+    }
+    if (out.tri) for (const lt in out.tri) {
+      const e = out.tri[lt], a = e && out.ages && out.ages[e.a];
+      (!a || a.ci === ci && null != e.t && e.t > t) && delete out.tri[lt];
+    }
+    return out.meta && out.meta.result && delete out.meta.result, out;
+  },
+  applySaveCounts: function(g, ak, t, rec, keys, fields) {
+    const a = g && g.ages && g.ages[ak];
+    if (!a || !rec) return;
+    const old = a.bd && a.bd[t] || {}, now = rec.d || {};
+    for (const [d, sign] of [ [ old, -1 ], [ now, 1 ] ]) for (const field in d) {
+      const tot = g[field] || (g[field] = {});
+      for (const pid in d[field]) {
+        const row = tot[pid] || (tot[pid] = {});
+        for (const type in d[field][pid]) {
+          const v = (row[type] || 0) + sign * d[field][pid][type];
+          v > 0 ? row[type] = v : delete row[type];
+        }
+      }
+    }
+    Object.keys(now).length ? (a.bd || (a.bd = {}))[t] = JSON.parse(JSON.stringify(now)) : a.bd && delete a.bd[t];
+    const p = a.turns && a.turns[t] && a.turns[t].p;
+    if (!p) return;
+    const prev = prevRowP(g, ak, t) || {}, n = rec.n || {};
+    for (const pid in p) keys.forEach((k, i) => {
+      const base = prev[pid] && null != prev[pid][k] ? prev[pid][k] : null, add = typedSum(now, fields[i], pid) + (n[pid] && n[pid][i] || 0);
+      null != base || add ? p[pid][k] = (base || 0) + add : delete p[pid][k];
+    });
+  },
+  prevRowP: prevRowP,
+  typedSum: typedSum,
   storageLevel: function(bytes, keeperLimitBytes) {
     return bytes > 0 ? keeperLimitBytes > 0 && bytes > storageLineBytes(3, keeperLimitBytes) ? 3 : bytes >= storageLineBytes(2, keeperLimitBytes) ? 2 : bytes >= storageLineBytes(1, keeperLimitBytes) ? 1 : 0 : 0;
   },

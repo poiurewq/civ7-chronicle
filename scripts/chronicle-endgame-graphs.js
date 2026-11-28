@@ -3444,7 +3444,7 @@ try {
     openForStore: openOverlayForStore,
     close: closeOverlay,
     refreshDockButton: refreshDockButton,
-    version: "0.39.3"
+    version: "0.40.2"
   };
 } catch (e) {
   try {
@@ -3453,7 +3453,7 @@ try {
       openForStore: openOverlayForStore,
       close: closeOverlay,
       refreshDockButton: refreshDockButton,
-      version: "0.39.3"
+      version: "0.40.2"
     };
   } catch (e2) {}
 }

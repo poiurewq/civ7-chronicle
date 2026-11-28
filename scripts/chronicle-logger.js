@@ -1,6 +1,6 @@
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
-const LOG = "[chronicle-log]", {isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, loadShared: loadShared, saveShared: saveShared, serialiseShared: serialiseShared, writeShared: writeShared, decodeGame: decodeGame, hasGameData: hasGameData, settingsKeeper: settingsKeeper, keeperStatus: keeperStatus, isQuotaError: isQuotaError, L: L, storageLevel: storageLevel, showStorageWarning: showStorageWarning, showStorageDialog: showStorageDialog, storageDialogUp: storageDialogUp, pendingSettings: pendingSettings, settingsSaved: settingsSaved, storedLine: storedLine, keeperLimitLine: keeperLimitLine, syncBackup: syncBackup, backupEntries: backupEntries, backupDropIds: backupDropIds, backupConfirmed: backupConfirmed, noteGamesDeleted: noteGamesDeleted, restoreOfferCount: restoreOfferCount, backupNewestGame: backupNewestGame, whenFileDir: whenFileDir, fileDirKnown: fileDirKnown, noteBackupIgnored: noteBackupIgnored, addRestoredGames: addRestoredGames, showRestoreDialog: showRestoreDialog, DEBUG: DEBUG, dbg: dbg} = globalThis.ozqChronicleCommon, YIELD_METRICS = [ {
+const LOG = "[chronicle-log]", {isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, loadShared: loadShared, saveShared: saveShared, serialiseShared: serialiseShared, writeShared: writeShared, decodeGame: decodeGame, hasGameData: hasGameData, FORK_SEP: FORK_SEP, campaignBranchIds: campaignBranchIds, nextForkId: nextForkId, posCmp: posCmp, lastRowPos: lastRowPos, truncateGameAt: truncateGameAt, applySaveCounts: applySaveCounts, prevRowP: prevRowP, typedSum: typedSum, settingsKeeper: settingsKeeper, keeperStatus: keeperStatus, isQuotaError: isQuotaError, L: L, storageLevel: storageLevel, showStorageWarning: showStorageWarning, showStorageDialog: showStorageDialog, storageDialogUp: storageDialogUp, pendingSettings: pendingSettings, settingsSaved: settingsSaved, storedLine: storedLine, keeperLimitLine: keeperLimitLine, syncBackup: syncBackup, backupEntries: backupEntries, backupDropIds: backupDropIds, backupConfirmed: backupConfirmed, noteGamesDeleted: noteGamesDeleted, restoreOfferCount: restoreOfferCount, backupNewestGame: backupNewestGame, whenFileDir: whenFileDir, fileDirKnown: fileDirKnown, noteBackupIgnored: noteBackupIgnored, addRestoredGames: addRestoredGames, showRestoreDialog: showRestoreDialog, DEBUG: DEBUG, dbg: dbg} = globalThis.ozqChronicleCommon, YIELD_METRICS = [ {
   k: "hap",
   yield: "YIELD_HAPPINESS"
 }, {
@@ -474,6 +474,12 @@ function bumpByType(map, pid, typeName) {
   if (null == pid || !typeName) return;
   const byPid = map[pid] || (map[pid] = {});
   byPid[typeName] = (byPid[typeName] || 0) + 1;
+  try {
+    const bank = BY_TYPE_BANKS.find(b => b.map === map);
+    if (!bank || !store || null == Game.turn) return;
+    const bucket = ageBucket(currentAge()), bd = bucket.bd || (bucket.bd = {}), d = bd[Game.turn] || (bd[Game.turn] = {}), f = d[bank.field] || (d[bank.field] = {}), row = f[pid] || (f[pid] = {});
+    row[typeName] = (row[typeName] || 0) + 1;
+  } catch (e) {}
 }
 
 function applyKillCounts(players) {
@@ -1014,7 +1020,37 @@ function recordOutcome(reason, noSave) {
   res.place = place, victoryClass && (res.victoryClass = victoryClass), null != localTeam && (res.localWon = winnerTeam === localTeam)), 
   null != defeatType && (res.localDefeated = !0, res.defeatType = defeatType), store.meta || (store.meta = {
     players: {}
-  }), store.meta.result = res, store.updated = Date.now(), !noSave) try {
+  }), store.meta.result = res, store.updated = Date.now(), replay) try {
+    !function() {
+      if (!replay) return;
+      const P = {
+        ci: currentAge().ci,
+        t: Game.turn
+      };
+      if (Object.keys(replay.cands).some(id => {
+        const g = replay.cands[id], r = g && g.meta && g.meta.result, a = r && g.ages && g.ages[r.ageKey];
+        return a && null != r.turn && posCmp({
+          ci: null != a.ci ? a.ci : -1,
+          t: r.turn
+        }, P) < 0;
+      })) return;
+      const same = Object.keys(replay.cands).filter(id => void 0 !== container.games[id]).map(id => ({
+        id: id,
+        g: replay.cands[id],
+        last: lastRowPos(replay.cands[id])
+      })).filter(x => x.last && 0 === posCmp(x.last, P) && decidedAtEnd(x.g, x.last));
+      if (same.length) {
+        const end = latestOf(same);
+        return end.id !== guid && rebaseDraft(end), void attachDraft(end.id, null);
+      }
+      const on = replay.cands[guid] && void 0 !== container.games[guid] ? replay.cands[guid] : null, last = on && lastRowPos(on);
+      if (on && (!last || posCmp(last, P) <= 0)) return void attachDraft(guid, null);
+      attachDraft(nextForkId(container, replay.root), on ? guid : replay.root);
+    }();
+  } catch (e) {
+    err(`fork: storing the decided draft threw: ${e && e.message}`);
+  }
+  if (!noSave) try {
     saveContainer(container, guid);
   } catch (e) {}
 }
@@ -1049,13 +1085,8 @@ function captureTurn(reason, force, noSave) {
   const phases = {}, lap = DEBUG ? name => {
     const n = nowMs();
     phases[name] = Math.round(n - mark), mark = n;
-  } : () => {}, bucket = store.ages[ageKey] || (store.ages[ageKey] = {
-    ci: age.ci,
-    label: age.label,
-    turns: {}
-  });
-  if (null == bucket.ci && null != age.ci && (bucket.ci = age.ci), !bucket.label && age.label && (bucket.label = age.label), 
-  store.meta && store.meta.players && Object.keys(store.meta.players).length || ensureMeta(), 
+  } : () => {}, bucket = ageBucket(age);
+  if (store.meta && store.meta.players && Object.keys(store.meta.players).length || ensureMeta(), 
   !bucket.civ) {
     const civ = function() {
       const civ = {};
@@ -1310,6 +1341,245 @@ function captureTurn(reason, force, noSave) {
   };
 }
 
+function ageBucket(age) {
+  const bucket = store.ages[age.key] || (store.ages[age.key] = {
+    ci: age.ci,
+    label: age.label,
+    turns: {}
+  });
+  return null == bucket.ci && null != age.ci && (bucket.ci = age.ci), !bucket.label && age.label && (bucket.label = age.label), 
+  bucket;
+}
+
+let replay = null;
+
+function fpHash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = (33 * h ^ str.charCodeAt(i)) >>> 0;
+  return h.toString(16);
+}
+
+function turnFingerprint() {
+  const fp = {};
+  for (const p of Players.getAlive()) {
+    if (!p || !p.isMajor) continue;
+    const s = snapshotPlayer(p);
+    try {
+      const units = p.Units && "function" == typeof p.Units.getUnits && p.Units.getUnits() || [];
+      s.uH = fpHash(units.map(u => {
+        const l = u.location;
+        return `${u.id && u.id.id}:${l ? l.x + "," + l.y : "?"}`;
+      }).sort().join(";"));
+    } catch (e) {
+      s.uH = "err";
+    }
+    try {
+      const cities = p.Cities && "function" == typeof p.Cities.getCities && p.Cities.getCities() || [];
+      s.cH = fpHash(cities.map(c => `${c.id && c.id.id}:${c.population}`).sort().join(";"));
+    } catch (e) {
+      s.cH = "err";
+    }
+    fp[p.id] = s;
+  }
+  return (16777215 & Number.parseInt(fpHash(JSON.stringify(fp)), 16)).toString(16).padStart(6, "0");
+}
+
+function tfAt(g, ageKey, turn) {
+  const a = g && g.ages && g.ages[ageKey];
+  return a && a.tf ? a.tf[turn] : void 0;
+}
+
+function svAt(g, ageKey, turn) {
+  const a = g && g.ages && g.ages[ageKey];
+  return a && a.sv && a.sv[turn] || {};
+}
+
+function noteSaveFp(fp) {
+  if (!store || null == Game.turn) return;
+  const bucket = ageBucket(currentAge()), sv = bucket.sv || (bucket.sv = {}), e = sv[Game.turn] || (sv[Game.turn] = {});
+  delete e[fp], e[fp] = function(bucket) {
+    const keys = MONOTONIC_COUNTERS.map(m => m.key), fields = counterFields(), d = bucket.bd && bucket.bd[Game.turn], prev = prevRowP(store, currentAge().key, Game.turn) || {}, n = {};
+    for (const pid in eventCounterPids()) {
+      if (!isMajorPid(pid)) continue;
+      const extra = MONOTONIC_COUNTERS.map(({counter: counter}, i) => {
+        const base = prev[pid] && null != prev[pid][keys[i]] ? prev[pid][keys[i]] : 0;
+        return (counter[pid] || 0) - base - typedSum(d, fields[i], pid);
+      });
+      for (;extra.length && !extra[extra.length - 1]; ) extra.pop();
+      extra.length && (n[pid] = extra);
+    }
+    const rec = {};
+    Object.keys(n).length && (rec.n = n);
+    d && Object.keys(d).length && (rec.d = JSON.parse(JSON.stringify(d)));
+    return rec;
+  }(bucket);
+  const ks = Object.keys(e);
+  for (let i = 0; i < ks.length - 4; i++) delete e[ks[i]];
+  storeDirty = !0;
+}
+
+const COUNTER_BY_TYPE = {
+  uKill: "kbt",
+  uLost: "lbt",
+  ob: "obt"
+}, counterFields = () => MONOTONIC_COUNTERS.map(m => COUNTER_BY_TYPE[m.key] || null);
+
+function seedFromSave(g, ageKey, turn, fp) {
+  const rec = svAt(g, ageKey, turn)[fp];
+  rec && applySaveCounts(g, ageKey, turn, rec, MONOTONIC_COUNTERS.map(m => m.key), counterFields());
+}
+
+function latestOf(list) {
+  const none = {
+    ci: -2,
+    t: -1
+  };
+  return list.slice().sort((x, y) => posCmp(y.last || none, x.last || none) || (y.g.updated || 0) - (x.g.updated || 0))[0];
+}
+
+function recentOf(list) {
+  return list.slice().sort((x, y) => (y.g.updated || 0) - (x.g.updated || 0))[0];
+}
+
+function decidedAtEnd(g, last) {
+  const r = g && g.meta && g.meta.result, a = r && g.ages && g.ages[r.ageKey];
+  return !!(a && last && null != r.turn && posCmp({
+    ci: null != a.ci ? a.ci : -1,
+    t: r.turn
+  }, last) >= 0);
+}
+
+let startKey = null;
+
+function eventText(data) {
+  try {
+    return JSON.stringify(data);
+  } catch (e) {
+    return String(data);
+  }
+}
+
+function onLocalTurnStart(data) {
+  const key = currentAge().key + ":" + Game.turn;
+  if (key === startKey) return void eventText(data);
+  if (data && !1 === data.firstTimeThisTurn) return void eventText(data);
+  startKey = key, eventText(data);
+  const fpNow = turnFingerprint();
+  if (function(fp) {
+    if (!store || null == Game.turn) return;
+    const bucket = ageBucket(currentAge());
+    (bucket.tf || (bucket.tf = {}))[Game.turn] = fp, storeDirty = !0;
+  }(fpNow), !replay) return;
+  const age = currentAge(), M = Game.turn, P = {
+    ci: age.ci,
+    t: M
+  }, live = Object.keys(replay.cands).filter(id => void 0 !== container.games[id]).map(id => ({
+    id: id,
+    g: replay.cands[id],
+    last: lastRowPos(replay.cands[id])
+  })), same = live.filter(x => tfAt(x.g, age.key, M) === fpNow);
+  if (same.length) {
+    replay.cands = {};
+    for (const x of same) replay.cands[x.id] = x.g;
+    return Object.assign(replay, {
+      a: age.key,
+      ci: age.ci,
+      t: M
+    }), void (same.some(x => x.id === guid) || rebaseDraft(recentOf(same)));
+  }
+  const ended = live.filter(x => !decidedAtEnd(x.g, x.last) && (!x.last || posCmp(x.last, P) < 0 || 0 === posCmp(x.last, P) && !tfAt(x.g, age.key, M)));
+  if (ended.length) {
+    const end = latestOf(ended);
+    return end.id !== guid && rebaseDraft(end), void attachDraft(end.id, null);
+  }
+  let parent = live.find(x => x.id === guid);
+  !parent && live.length && (parent = recentOf(live), rebaseDraft(parent)), attachDraft(nextForkId(container, replay.root), parent ? parent.id : replay.root);
+}
+
+function counterMaxima(g) {
+  const out = {};
+  for (const ak in g && g.ages || {}) {
+    const a = g.ages[ak];
+    for (const tk in a && a.turns || {}) {
+      const p = a.turns[tk] && a.turns[tk].p;
+      for (const pid in p || {}) for (const {key: key} of MONOTONIC_COUNTERS) {
+        const v = p[pid] && p[pid][key];
+        if (null == v) continue;
+        const o = out[pid] || (out[pid] = {});
+        (null == o[key] || v > o[key]) && (o[key] = v);
+      }
+    }
+  }
+  return out;
+}
+
+function rebaseDraft(src) {
+  const ci0 = replay.ci0, t0 = replay.t0, base = truncateGameAt(src.g, ci0, t0);
+  svAt(base, replay.a0, t0)[replay.fp0] && seedFromSave(base, replay.a0, t0, replay.fp0);
+  const from = counterMaxima(base), moved = (pid, key, v) => v - (replay.c0[pid] && replay.c0[pid][key] || 0) + (from[pid] && from[pid][key] || 0), own = [], sv0 = Object.keys(svAt(base, replay.a0, t0));
+  for (const ak in store.ages) {
+    const a = store.ages[ak], ci = null != a.ci ? a.ci : -1;
+    if (ci < ci0) continue;
+    const b = base.ages[ak] || (base.ages[ak] = {
+      ci: a.ci,
+      label: a.label,
+      turns: {}
+    });
+    for (const key of [ "turns", "tf", "bd", "sv" ]) for (const tk in a[key] || {}) {
+      if (ci === ci0 && Number(tk) < t0) continue;
+      if (ci === ci0 && Number(tk) === t0) {
+        if ("sv" !== key) continue;
+        for (const fp in a.sv[tk]) replay.sv0.indexOf(fp) < 0 && (((b.sv || (b.sv = {}))[tk] || (b.sv[tk] = {}))[fp] = a.sv[tk][fp]);
+        continue;
+      }
+      const v = a[key][tk];
+      if ("turns" === key) {
+        const p = v && v.p;
+        for (const pid in p || {}) for (const {key: ck} of MONOTONIC_COUNTERS) null != p[pid][ck] && (p[pid][ck] = moved(pid, ck, p[pid][ck]));
+      }
+      (b[key] || (b[key] = {}))[tk] = v, "bd" === key && own.push(v);
+    }
+  }
+  for (const d of own) for (const field in d) {
+    const tot = base[field] || (base[field] = {});
+    for (const pid in d[field]) {
+      const row = tot[pid] || (tot[pid] = {});
+      for (const type in d[field][pid]) row[type] = (row[type] || 0) + d[field][pid][type];
+    }
+  }
+  base.ss = store.ss, base.meta = store.meta;
+  for (const lt in store.tri || {}) {
+    const e = store.tri[lt], a = e && store.ages[e.a], ci = a && null != a.ci ? a.ci : -1;
+    (ci > ci0 || ci === ci0 && null != e.t && e.t >= t0) && ((base.tri || (base.tri = {}))[lt] = e);
+  }
+  const live = MONOTONIC_COUNTERS.map(({key: key, counter: counter}) => {
+    const m = {};
+    for (const pid in counter) m[pid] = moved(pid, key, counter[pid]);
+    return m;
+  });
+  store = base, guid = src.id;
+  for (const {counter: counter} of MONOTONIC_COUNTERS) for (const k in counter) delete counter[k];
+  for (const {map: map} of BY_TYPE_BANKS) for (const k in map) delete map[k];
+  seedKillCounters(), MONOTONIC_COUNTERS.forEach(({counter: counter}, i) => {
+    for (const pid in live[i]) counter[pid] = Math.max(counter[pid] || 0, live[i][pid]);
+  }), replay.c0 = from, replay.sv0 = sv0, src.id;
+}
+
+function attachDraft(id, parentId) {
+  if (null == parentId) {
+    const prev = replay.cands[id];
+    store.created = prev.created, prev.fork ? store.fork = prev.fork : delete store.fork, 
+    !prev.meta || !prev.meta.result || store.meta && store.meta.result || ((store.meta || (store.meta = {})).result = prev.meta.result);
+  } else store.created = Date.now(), store.fork = {
+    of: parentId,
+    root: replay.root,
+    a: replay.a,
+    t: replay.t
+  }, replay.a, replay.t;
+  replay = null, container.games[id] = store, guid = id, store.updated = Date.now(), 
+  saveContainer(container, guid), storeDirty = !1, backupSoon("fork", !1);
+}
+
 let sawTurnEnd = !1;
 
 function installPublicApi() {
@@ -1404,7 +1674,7 @@ function init() {
     }
     if (fp && null != fp.seed) for (const gid in c.games) {
       const stored = c.games[gid];
-      if (hasGameData(stored) && stored.fp && stored.fp.seed === fp.seed) {
+      if (!(gid.indexOf(FORK_SEP) >= 0) && hasGameData(stored) && stored.fp && stored.fp.seed === fp.seed) {
         const g = decodeGame(stored);
         return gid !== gameId && delete c.games[gid], c.games[gameId] = g, g.fp = fp, g;
       }
@@ -1416,7 +1686,49 @@ function init() {
       ages: {}
     };
     return c.games[gameId] = fresh, fresh;
-  }(container, guid, resolved.fp), ensureMeta(), saveContainer(container, guid), backupSoon("load", !0);
+  }(container, guid, resolved.fp);
+  try {
+    !function(rootId) {
+      const ids = campaignBranchIds(container, rootId), age = currentAge(), N = Game.turn;
+      if (null == N || null == age.ci || 1 === ids.length && !lastRowPos(store)) return;
+      const P = {
+        ci: age.ci,
+        t: N
+      }, fpNow = turnFingerprint(), info = ids.map(id => {
+        const g = id === rootId ? store : decodeGame(container.games[id]), sv = void 0 !== svAt(g, age.key, N)[fpNow], last = lastRowPos(g);
+        return {
+          id: id,
+          g: g,
+          last: last,
+          sv: sv,
+          match: sv || fpNow === tfAt(g, age.key, N),
+          held: decidedAtEnd(g, last)
+        };
+      }), behind = info.filter(x => !x.last || posCmp(x.last, P) <= 0), past = info.filter(x => behind.indexOf(x) < 0), endsHere = behind.filter(x => x.last && 0 === posCmp(x.last, P)), matched = info.filter(x => x.match), matchedBehind = matched.filter(x => behind.indexOf(x) >= 0), pick = matchedBehind.length ? latestOf(matchedBehind) : matched.length ? null : endsHere.length && !past.length ? latestOf(endsHere) : endsHere.length || past.length || !behind.length ? null : latestOf(behind), resume = pick && !pick.held ? pick : null;
+      if (resume) return resume.id !== rootId && (container.games[resume.id] = resume.g, 
+      guid = resume.id, store = resume.g), resume.sv && seedFromSave(store, age.key, N, fpNow), 
+      void (ids.length > 1 && (resume.id, age.key));
+      const cands = matched.length ? matched : endsHere.length || past.length ? endsHere.concat(past) : [ pick ], tent = !matched.length && endsHere.length ? latestOf(endsHere) : recentOf(cands);
+      guid = tent.id, replay = {
+        root: rootId,
+        cands: {},
+        ci0: age.ci,
+        t0: N,
+        a0: age.key,
+        fp0: fpNow,
+        a: age.key,
+        ci: age.ci,
+        t: N
+      };
+      for (const x of cands) replay.cands[x.id] = x.g;
+      store = truncateGameAt(tent.g, age.ci, N), tent.sv && seedFromSave(store, age.key, N, fpNow), 
+      replay.c0 = counterMaxima(store), replay.sv0 = Object.keys(svAt(store, age.key, N)), 
+      age.key, cands.map(x => x.id).join(", ");
+    }(resolved.id);
+  } catch (e) {
+    err(`fork: choosing the path threw: ${e && e.message}`);
+  }
+  ensureMeta(), saveContainer(container, guid), backupSoon("load", !0);
   const age = currentAge();
   age.key, age.label && age.label, function(store) {
     let n = 0;
@@ -1483,6 +1795,11 @@ function init() {
     engine.on("PlayerTurnActivated", data => {
       try {
         const captured = captureTurn("PlayerTurnActivated", !1), local = data && data.player == GameContext.localPlayerID;
+        if (local) try {
+          onLocalTurnStart(data);
+        } catch (e) {
+          err(`fork: turn start threw: ${e && e.message}`);
+        }
         !captured && storeDirty && local && (saveContainer(container, guid), storeDirty = !1), 
         local && ++turnsSinceBackup >= 10 && backupSoon("turn", !1), local && loadNoticesDone && (maybeShowRefusalNotice(), 
         turnsSinceHardWarning++, maybeWarnStorage("turn"));
@@ -1529,8 +1846,18 @@ function init() {
     err(`PlayerLegacyCompleted subscribe failed: ${e && e.message}`);
   }
   try {
-    engine.on("StartSaveRequest", () => {
+    engine.on("StartSaveRequest", data => {
       try {
+        try {
+          (function(data) {
+            const opt = data && data.saveLocationOption;
+            let auto = 4;
+            try {
+              "undefined" != typeof SaveLocationCategories && null != SaveLocationCategories.AUTOSAVE && (auto = SaveLocationCategories.AUTOSAVE);
+            } catch (e) {}
+            return "number" == typeof opt && 0 !== (opt & auto);
+          })(data) || noteSaveFp(turnFingerprint());
+        } catch (e) {}
         if (!storeDirty || !container) return;
         saveContainer(container, guid), storeDirty = !1;
       } catch (e) {}

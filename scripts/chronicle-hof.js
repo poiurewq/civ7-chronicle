@@ -123,6 +123,13 @@ function turnsLabel(g) {
   return a ? L("LOC_CHRONICLE_AGE_TURN", a, m.turn) : L("LOC_CHRONICLE_HOF_N_TURNS", m.turn);
 }
 
+function forkLabel(g) {
+  const f = g.store && g.store.fork;
+  if (!f || null == f.t) return "";
+  const a = g.store.ages && g.store.ages[f.a];
+  return L("LOC_CHRONICLE_HOF_FORKED_AT", ageName(a && a.label || f.a), f.t);
+}
+
 function speedLabel(g) {
   const t = turnsLabel(g);
   return g.totalTurns > 0 ? t ? L("LOC_CHRONICLE_HOF_SPEED", g.totalTurns, t) : L("LOC_CHRONICLE_HOF_N_TURNS", g.totalTurns) : t;
@@ -780,7 +787,9 @@ function historyCard(g, onClick) {
   const settings = [ g.diff ? typeNameOrUnknown(g.diff) : "", g.mapSize ? typeNameOrUnknown(g.mapSize) : "", g.startAge ? ageName(g.startAge) : "" ].filter(Boolean).join(" · "), subBits = [];
   settings && subBits.push(settings);
   const when = fmtDate(g.updated);
-  when && subBits.push(when), isHofEligible(g) || (null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.stored, g.id)), 
+  when && subBits.push(when);
+  const forked = forkLabel(g);
+  forked && subBits.push(forked), isHofEligible(g) || (null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.stored, g.id)), 
   subBits.push(fmtStoredSize(g.storedBytes))), subBits.length && mid.appendChild(el("div", "color:#8A7F63;font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", subBits.join("  ·  "))), 
   row.appendChild(mid);
   const right = el("div", "display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;min-width:11rem"), outcomeRow = el("div", "display:flex;align-items:center;margin-bottom:5px");
@@ -994,7 +1003,9 @@ function openHof(opts) {
     const tl = turnsLabel(g);
     tl && bits.push(tl), g.diff && bits.push(typeNameOrUnknown(g.diff)), g.mapSize && bits.push(typeNameOrUnknown(g.mapSize));
     const when = fmtDate(g.updated);
-    when && bits.push(when), api.openForStore(function(g) {
+    when && bits.push(when);
+    const forked = forkLabel(g);
+    forked && bits.push(forked), api.openForStore(function(g) {
       return g.full || (g.full = decodeGame(g.stored)), g.full;
     }(g), {
       title: L("LOC_HOF_VIEWDETAILS"),
@@ -1446,7 +1457,7 @@ try {
     open: openHof,
     close: closeHof,
     storageBox: optionsStorageBox,
-    version: "0.39.3"
+    version: "0.40.2"
   };
 } catch (e) {
   try {
@@ -1454,7 +1465,7 @@ try {
       open: openHof,
       close: closeHof,
       storageBox: optionsStorageBox,
-      version: "0.39.3"
+      version: "0.40.2"
     };
   } catch (e2) {}
 }
@@ -1547,7 +1558,7 @@ scheduleInstall(function() {
       });
     } catch (e) {}
   }
-  console.error(`[ozq-chronicle] loaded v0.39.3 (${IS_GAME ? "game" : "shell"})`);
+  console.error(`[ozq-chronicle] loaded v0.40.2 (${IS_GAME ? "game" : "shell"})`);
 });
 
 export { };
