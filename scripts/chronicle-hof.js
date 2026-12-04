@@ -1,3 +1,4 @@
+/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
 import "/ozq-chronicle/scripts/chronicle-triumphs-data.js";
@@ -1457,7 +1458,7 @@ try {
     open: openHof,
     close: closeHof,
     storageBox: optionsStorageBox,
-    version: "0.40.2"
+    version: "0.42.2"
   };
 } catch (e) {
   try {
@@ -1465,7 +1466,7 @@ try {
       open: openHof,
       close: closeHof,
       storageBox: optionsStorageBox,
-      version: "0.40.2"
+      version: "0.42.2"
     };
   } catch (e2) {}
 }
@@ -1558,7 +1559,7 @@ scheduleInstall(function() {
       });
     } catch (e) {}
   }
-  console.error(`[ozq-chronicle] loaded v0.40.2 (${IS_GAME ? "game" : "shell"})`);
+  console.error(`[ozq-chronicle] loaded v0.42.2 (${IS_GAME ? "game" : "shell"})`);
 });
 
 export { };

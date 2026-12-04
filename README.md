@@ -8,9 +8,9 @@ Civ 7 tracks a lot of historical data and barely shows it. Chronicle surfaces it
 
 Open a full-screen stats overlay from:
 
-- The **Chronicle button on the sub-system dock**, top left beside Resources, Great Works, and Legacies. It opens Chronicle without pausing the game. Turn it off in settings.
+- The **Chronicle button on the top button bar**, at the top of the screen beside Resources, Great Works, and Legacies. It opens Chronicle without pausing the game. Turn it off in settings.
 - **F2** any turn while the map is focused. Rebind under Options → Accessibility → Keyboard + Mouse.
-- The **pause menu** on any turn. Chronicle leaves the pause menu open behind it.
+- The **pause menu** on any turn. Chronicle leaves the pause menu open behind it. Turn it off in settings.
 - The **end-of-game results screen**. Accessibility hotkeys including F2 do not fire there, same as the base game.
 
 Open **Hall of Fame** from the Main Menu or from the Chronicle overlay. It lists every campaign Chronicle has tracked: win/loss record, per-leader and per-civilization stats, game history, and high-score / fastest-finish boards. Open any past game for Chronicle graphs from the log. On the History tab, **Manage** shows how much space each game takes, and lets you export or delete recorded games, or reset the whole Hall of Fame. Only Chronicle's own stats are cleared. Your save files are never touched. Play on differently from an earlier save and the new **fork** is kept as its own game. The **Triumphs** tab shows all 90 triumphs by Age and attribute, which ones you have completed, and the campaigns you earned them in. Click a triumph to see what it requires.
@@ -44,7 +44,7 @@ Pick any turn Chronicle has logged and the whole overlay shows how every civ sto
 - **Society:** Population, Food, Happiness, Influence, Urban Districts, urbanization, and Tourism.
 - **Expansion:** Settlements Total, Cities vs Towns, Settlements Lost, and Settlement Cap.
 - **Military:** Units Killed and Lost, Units Owned, kills and losses by unit type, Settlements Conquered / Conquest %, Settlements Razed, and IPs Dispersed.
-- **Overall:** Score and the four victory-path point totals: Cultural, Economic, Military, Scientific.
+- **Victory:** Score and the four victory-path point totals: Cultural, Economic, Military, Scientific.
 - **World:** Buildings, Improvements, and Districts by type, a board of every Wonder each civ owns, Settlement leaderboards, Population Share, Religion Spread, and Religion by Population.
 
 ### Details
@@ -83,8 +83,11 @@ from unmet-civs fog.
 
 **Show data for civs you haven't met**: default off, so unmet-civs fog stays on.
 **Show opponent units outside your vision**: default off, so unit vision fog stays on.
-**Show Chronicle button on the sub-system dock**: default on. Turning it off removes the button
-right away, and the pause menu and hotkey still open Chronicle.
+**Show Chronicle button on the top button bar**: default on. Turning it off removes the button
+right away, and the hotkey and the other buttons still open Chronicle.
+**Show Chronicle button in the pause menu**: default on. Same: off removes it right away.
+**Fill early turns from the game log**: default off. On, the game's own record fills this Age's
+turns from before Chronicle started, drawn faded. Those turns are approximate.
 Hotkey rebinding is on Chronicle's own Options panel only, not Add-ons.
 
 ### Keyboard navigation
@@ -123,20 +126,17 @@ Chronicle also keeps a backup of your games in the same folder, in its own file,
 
 ## Where the data comes from
 
-Each chart uses whichever source holds more of your game:
+Every Trends line and Standings bar reads **Chronicle's own per-turn log**. It is the only source that **spans Ages**, and it only knows turns Chronicle was actually running for.
 
-- **Chronicle's own per-turn log.** The only source that **spans Ages**. It only knows turns Chronicle was actually running for.
-- **The game's own per-turn record.** Covers the **current Age in full**, including turns from before you enabled Chronicle. Only that Age. The game rebuilds it each Age.
+The game keeps its own per-turn record of the **current Age**, including turns from before you enabled Chronicle, but it often skips turns. Turn on **Fill early turns from the game log** in settings and that record fills this Age's turns from before Chronicle's first, drawn faded. The caption under the chart names the turn where Chronicle's log begins. Wherever Chronicle has data, its own log is used.
 
-Enable Chronicle mid-game and you still get a full chart for the current Age rather than a stub. The caption under each chart names the source.
-
-When the game's version of a stat is not quite the same thing, the chart says so rather than quietly swapping it. **Settlements Total** becomes **Settlements Founded** when it falls back, because the game counts what you *founded*, not what you currently *hold*.
+Some of the game's stats are not quite the same thing. Its settlements count is what you *founded*, not what you currently *hold*, so a filled chart can step where the two meet.
 
 **By-type breakdowns** span every Age Chronicle was running for. The game keeps only the current Age, so Chronicle banks each Age's tally as it ends. Captions name the Ages covered.
 
 ## Limitations
 
-- **Cross-Age history exists only for Ages you played with Chronicle enabled.** Enable it before starting a game for the whole story. The game itself can only fill in the Age you are currently in.
+- **Cross-Age history exists only for Ages you played with Chronicle enabled.** Enable it before starting a game for the whole story. With **Fill early turns from the game log** on, the game's own record can fill in only the Age you are currently in.
 
 ## Installation
 
@@ -197,4 +197,5 @@ Bug reports and suggestions are welcome. Please open an issue on the [GitHub rep
 
 ## License
 
-Released under the MIT License. See [`LICENSE`](LICENSE).
+Copyright (c) 2026 ozq. Released under the GNU General Public License, version 3 only
+(GPL-3.0-only). See [`LICENSE`](LICENSE). The bundled fflate code keeps its own MIT notice.

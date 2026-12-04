@@ -1,3 +1,4 @@
+/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 !function(root) {
   const EN = {
     LOC_CHRONICLE_CAT_Research: "Research",
@@ -5,7 +6,7 @@
     LOC_CHRONICLE_CAT_Society: "Society",
     LOC_CHRONICLE_CAT_Expansion: "Expansion",
     LOC_CHRONICLE_CAT_Military: "Military",
-    LOC_CHRONICLE_CAT_Overall: "Overall",
+    LOC_CHRONICLE_CAT_Victory: "Victory",
     LOC_CHRONICLE_CAT_World: "World",
     LOC_CHRONICLE_TITLE: "Chronicle",
     LOC_CHRONICLE_BUTTON: "Chronicle",
@@ -32,6 +33,7 @@
     LOC_CHRONICLE_EMPTY_STATS: "No stats yet. Chronicle starts logging when enabled.",
     LOC_CHRONICLE_SOURCE_NATIVE: "Game log",
     LOC_CHRONICLE_SOURCE_LOGGER: "Chronicle log",
+    LOC_CHRONICLE_GAMELOG_BEFORE: "Game log before {1} turn {2}",
     LOC_CHRONICLE_CURRENT_STANDINGS: "Current standings",
     LOC_CHRONICLE_NOTE_STOCK: "Current standings · Owned stock",
     LOC_CHRONICLE_NOTE_EVENT: "Chronicle log · Whole game",
@@ -42,7 +44,6 @@
     LOC_CHRONICLE_NO_RECORDED_YET: "No {1} recorded yet (tracked only while Chronicle is enabled).",
     LOC_CHRONICLE_NO_TO_SHOW: "No {1} to show.",
     LOC_CHRONICLE_TRACKED_SINCE: "Tracked since {1} turn {2}",
-    LOC_CHRONICLE_AGE_ONLY: "{1} only",
     LOC_CHRONICLE_RELIGION: "Religion",
     LOC_CHRONICLE_SETTLEMENT: "Settlement",
     LOC_CHRONICLE_UNKNOWN: "Unknown",
@@ -186,8 +187,12 @@
     LOC_CHRONICLE_OPT_SHOW_UNMET_DESC: "Off: while a game is in progress, Chronicle hides civs you have not met yet. End-game Chronicle and Hall of Fame still show everyone.",
     LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS: "Show opponent units outside your vision",
     LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS_DESC: "Off: while a game is in progress, Units Owned by Type counts only opponent units you can currently see.",
-    LOC_CHRONICLE_OPT_DOCK: "Show Chronicle button on the sub-system dock",
-    LOC_CHRONICLE_OPT_DOCK_DESC: "Off: open Chronicle from the pause menu or its hotkey instead.",
+    LOC_CHRONICLE_OPT_GAMELOG: "Fill early turns from the game log",
+    LOC_CHRONICLE_OPT_GAMELOG_DESC: "Off: Chronicle log only. On: early turns are approximate.",
+    LOC_CHRONICLE_OPT_DOCK: "Show Chronicle button on the top button bar",
+    LOC_CHRONICLE_OPT_DOCK_DESC: "Off: open Chronicle with its hotkey or from the other buttons.",
+    LOC_CHRONICLE_OPT_PAUSE_MENU: "Show Chronicle button in the pause menu",
+    LOC_CHRONICLE_OPT_PAUSE_MENU_DESC: "Off: open Chronicle with its hotkey or from the other buttons.",
     LOC_CHRONICLE_OPT_STORAGE_WARN: "Warn when storage is filling up",
     LOC_CHRONICLE_OPT_STORAGE_WARN_DESC: "Off: no pop-ups before the limit. History still shows the warnings. You are still told when Chronicle stops saving.",
     LOC_CHRONICLE_OPT_ALSO_IN_MENU: "Non-hotkey settings are also under Main Menu → Options → Add-ons.",
@@ -230,7 +235,7 @@
     LOC_CHRONICLE_CAT_Society: "社会",
     LOC_CHRONICLE_CAT_Expansion: "扩张",
     LOC_CHRONICLE_CAT_Military: "军事",
-    LOC_CHRONICLE_CAT_Overall: "总览",
+    LOC_CHRONICLE_CAT_Victory: "胜利",
     LOC_CHRONICLE_CAT_World: "世界",
     LOC_CHRONICLE_TITLE: "编年史",
     LOC_CHRONICLE_BUTTON: "编年史",
@@ -257,6 +262,7 @@
     LOC_CHRONICLE_EMPTY_STATS: "尚无统计。启用编年史后开始记录。",
     LOC_CHRONICLE_SOURCE_NATIVE: "游戏记录",
     LOC_CHRONICLE_SOURCE_LOGGER: "编年史记录",
+    LOC_CHRONICLE_GAMELOG_BEFORE: "{1}第{2}回合前为游戏记录",
     LOC_CHRONICLE_CURRENT_STANDINGS: "当前排名",
     LOC_CHRONICLE_NOTE_STOCK: "当前排名 · 现有数量",
     LOC_CHRONICLE_NOTE_EVENT: "编年史记录 · 整局累计",
@@ -267,7 +273,6 @@
     LOC_CHRONICLE_NO_RECORDED_YET: "尚未记录{1}（仅在启用编年史时追踪）。",
     LOC_CHRONICLE_NO_TO_SHOW: "没有可显示的{1}。",
     LOC_CHRONICLE_TRACKED_SINCE: "自{1}第{2}回合起记录",
-    LOC_CHRONICLE_AGE_ONLY: "仅{1}",
     LOC_CHRONICLE_RELIGION: "宗教",
     LOC_CHRONICLE_SETTLEMENT: "定居点",
     LOC_CHRONICLE_UNKNOWN: "未知",
@@ -411,8 +416,12 @@
     LOC_CHRONICLE_OPT_SHOW_UNMET_DESC: "关闭时：游戏进行中，编年史会隐藏你尚未遇见的文明。结局编年史与名人堂仍会显示所有文明。",
     LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS: "显示视野外的对手单位",
     LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS_DESC: "关闭时：游戏进行中，「现有兵种」只统计你当前能看见的对手单位。",
-    LOC_CHRONICLE_OPT_DOCK: "在左侧功能栏显示编年史按钮",
-    LOC_CHRONICLE_OPT_DOCK_DESC: "关闭时：只能通过暂停菜单或快捷键打开编年史。",
+    LOC_CHRONICLE_OPT_GAMELOG: "用游戏原生记录补全早期回合",
+    LOC_CHRONICLE_OPT_GAMELOG_DESC: "关闭时：仅显示编年史记录。开启时：早期回合为近似数据。",
+    LOC_CHRONICLE_OPT_DOCK: "在顶部按钮栏显示编年史按钮",
+    LOC_CHRONICLE_OPT_DOCK_DESC: "关闭时：可通过快捷键或其他按钮打开编年史。",
+    LOC_CHRONICLE_OPT_PAUSE_MENU: "在暂停菜单显示编年史按钮",
+    LOC_CHRONICLE_OPT_PAUSE_MENU_DESC: "关闭时：可通过快捷键或其他按钮打开编年史。",
     LOC_CHRONICLE_OPT_STORAGE_WARN: "存储空间将满时提醒",
     LOC_CHRONICLE_OPT_STORAGE_WARN_DESC: "关闭时：达到上限前不再弹出提醒。「历史」中仍会显示警告。编年史停止保存时，仍会通知你。",
     LOC_CHRONICLE_OPT_ALSO_IN_MENU: "非快捷键设置也可在「主菜单 → 选项 → 附加内容」中找到。",
@@ -455,7 +464,7 @@
     LOC_CHRONICLE_CAT_Society: "社會",
     LOC_CHRONICLE_CAT_Expansion: "擴張",
     LOC_CHRONICLE_CAT_Military: "軍事",
-    LOC_CHRONICLE_CAT_Overall: "總覽",
+    LOC_CHRONICLE_CAT_Victory: "勝利",
     LOC_CHRONICLE_CAT_World: "世界",
     LOC_CHRONICLE_TITLE: "編年史",
     LOC_CHRONICLE_BUTTON: "編年史",
@@ -482,6 +491,7 @@
     LOC_CHRONICLE_EMPTY_STATS: "尚無統計。啟用編年史後開始記錄。",
     LOC_CHRONICLE_SOURCE_NATIVE: "遊戲記錄",
     LOC_CHRONICLE_SOURCE_LOGGER: "編年史記錄",
+    LOC_CHRONICLE_GAMELOG_BEFORE: "{1}第{2}回合前為遊戲記錄",
     LOC_CHRONICLE_CURRENT_STANDINGS: "目前排名",
     LOC_CHRONICLE_NOTE_STOCK: "目前排名 · 現有數量",
     LOC_CHRONICLE_NOTE_EVENT: "編年史記錄 · 整局累計",
@@ -492,7 +502,6 @@
     LOC_CHRONICLE_NO_RECORDED_YET: "尚未記錄{1}（僅在啟用編年史時追蹤）。",
     LOC_CHRONICLE_NO_TO_SHOW: "沒有可顯示的{1}。",
     LOC_CHRONICLE_TRACKED_SINCE: "自{1}第{2}回合起記錄",
-    LOC_CHRONICLE_AGE_ONLY: "僅{1}",
     LOC_CHRONICLE_RELIGION: "宗教",
     LOC_CHRONICLE_SETTLEMENT: "聚落",
     LOC_CHRONICLE_UNKNOWN: "未知",
@@ -636,8 +645,12 @@
     LOC_CHRONICLE_OPT_SHOW_UNMET_DESC: "關閉時：遊戲進行中，編年史會隱藏你尚未遇見的文明。結局編年史與名人堂仍會顯示所有文明。",
     LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS: "顯示視野外的對手單位",
     LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS_DESC: "關閉時：遊戲進行中，「現有兵種」只統計你目前能看見的對手單位。",
-    LOC_CHRONICLE_OPT_DOCK: "在左側功能列顯示編年史按鈕",
-    LOC_CHRONICLE_OPT_DOCK_DESC: "關閉時：只能透過暫停選單或快速鍵開啟編年史。",
+    LOC_CHRONICLE_OPT_GAMELOG: "用遊戲原生記錄補全早期回合",
+    LOC_CHRONICLE_OPT_GAMELOG_DESC: "關閉時：僅顯示編年史記錄。開啟時：早期回合為近似資料。",
+    LOC_CHRONICLE_OPT_DOCK: "在頂部按鈕列顯示編年史按鈕",
+    LOC_CHRONICLE_OPT_DOCK_DESC: "關閉時：可透過快速鍵或其他按鈕開啟編年史。",
+    LOC_CHRONICLE_OPT_PAUSE_MENU: "在暫停選單顯示編年史按鈕",
+    LOC_CHRONICLE_OPT_PAUSE_MENU_DESC: "關閉時：可透過快速鍵或其他按鈕開啟編年史。",
     LOC_CHRONICLE_OPT_STORAGE_WARN: "儲存空間將滿時提醒",
     LOC_CHRONICLE_OPT_STORAGE_WARN_DESC: "關閉時：達到上限前不再跳出提醒。「歷史」中仍會顯示警告。編年史停止儲存時，仍會通知你。",
     LOC_CHRONICLE_OPT_ALSO_IN_MENU: "非快捷鍵設定亦可在「主選單 → 選項 → 附加內容」中找到。",
@@ -768,11 +781,6 @@
         en: "Buildings owned",
         zh: "拥有的建筑",
         zhHant: "擁有的建築"
-      },
-      ySummary: {
-        en: "Buildings built",
-        zh: "建成的建筑",
-        zhHant: "建成的建築"
       }
     },
     trendImprovements: {
@@ -793,11 +801,6 @@
         en: "Wonders owned",
         zh: "拥有的奇观",
         zhHant: "擁有的奇觀"
-      },
-      ySummary: {
-        en: "Wonders built",
-        zh: "建成的奇观",
-        zhHant: "建成的奇觀"
       }
     },
     gp: {
@@ -853,11 +856,6 @@
         en: "Settlements owned",
         zh: "拥有的定居点",
         zhHant: "擁有的聚落"
-      },
-      ySummary: {
-        en: "Settlements founded",
-        zh: "建立的定居点",
-        zhHant: "建立的聚落"
       }
     },
     trendCities: {
@@ -1178,9 +1176,9 @@
       const m = metricEntry(id);
       return m ? pickPair(m) : "";
     },
-    metricYTitle: function(id, opts) {
+    metricYTitle: function(id) {
       const m = metricEntry(id);
-      return m ? opts && opts.summary && m.ySummary ? pickPair(m.ySummary) : m.y ? pickPair(m.y) : pickPair(m) : "";
+      return m ? m.y ? pickPair(m.y) : pickPair(m) : "";
     },
     formatChartNumber: function(n, opts) {
       if (null == n || "" === n) return "";

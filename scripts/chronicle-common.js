@@ -1,3 +1,4 @@
+/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 import "/ozq-chronicle/scripts/chronicle-i18n.js";
 
 import "/ozq-chronicle/scripts/chronicle-dlc-names-data.js";
@@ -1514,7 +1515,9 @@ const EAT_WORLD_ENGINE_ACTIONS = [ "keyboard-nav-left", "keyboard-nav-right", "k
 const DEFAULT_SETTINGS = {
   fog: !0,
   unitFog: !0,
+  gameLog: !1,
   dock: !0,
+  pauseMenu: !0,
   storageWarnings: !0,
   hotkeys: Object.assign({}, DEFAULT_HOTKEYS)
 };

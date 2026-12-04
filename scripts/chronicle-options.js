@@ -1,3 +1,4 @@
+/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
 const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, makeNativeButton: makeNativeButton, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, readSettings: readSettings, writeSettings: writeStoredSettings, openHistoryManage: openHistoryManage, DEFAULT_HOTKEYS: DEFAULT_HOTKEYS, HOTKEY_SLOT_KEYS: HOTKEY_SLOT_KEYS, isWatchedEngineAction: isWatchedEngineAction, isEatableWorldAction: isEatableWorldAction, engineCodesForAction: engineCodesForAction, nativeActionsForCode: nativeActionsForCode, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, engineLabelsForAction: engineLabelsForAction, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode} = globalThis.ozqChronicleCommon, T = (key, ...args) => L(key, ...args), SETTINGS = [ {
@@ -11,9 +12,17 @@ const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: 
   label: "LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS",
   description: "LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS_DESC"
 }, {
+  key: "gameLog",
+  label: "LOC_CHRONICLE_OPT_GAMELOG",
+  description: "LOC_CHRONICLE_OPT_GAMELOG_DESC"
+}, {
   key: "dock",
   label: "LOC_CHRONICLE_OPT_DOCK",
   description: "LOC_CHRONICLE_OPT_DOCK_DESC"
+}, {
+  key: "pauseMenu",
+  label: "LOC_CHRONICLE_OPT_PAUSE_MENU",
+  description: "LOC_CHRONICLE_OPT_PAUSE_MENU_DESC"
 }, {
   key: "storageWarnings",
   label: "LOC_CHRONICLE_OPT_STORAGE_WARN",
@@ -127,6 +136,8 @@ function setCheckbox(setting, checked) {
     [setting.key]: stored
   }), "dock" === setting.key) try {
     globalThis.ozqChronicleGraphs.refreshDockButton();
+  } catch (e) {} else if ("pauseMenu" === setting.key) try {
+    globalThis.ozqChronicleGraphs.refreshPauseMenuButton();
   } catch (e) {}
 }
 
@@ -335,7 +346,7 @@ try {
       root.appendChild(panel);
       const header = el("div", HEADER_BOX), titleCol = el("div", TITLE_COL_ROW), title = el("div", TITLE_TEXT, T("LOC_CHRONICLE_OPT_TITLE"));
       title.className = "font-title uppercase tracking-150", titleCol.appendChild(title), 
-      titleCol.appendChild(el("div", "color:#8A7F63;font-size:0.75rem;padding-bottom:4px;flex-shrink:0;margin-right:16px", "v0.40.2")), 
+      titleCol.appendChild(el("div", "color:#8A7F63;font-size:0.75rem;padding-bottom:4px;flex-shrink:0;margin-right:16px", "v0.42.2")), 
       header.appendChild(titleCol);
       const actions = el("div", HEADER_ACTIONS), closeBtn = makeNativeButton(T("LOC_GENERIC_CLOSE"), closeOptions, {});
       closeBtn.style.opacity = "0.72";
@@ -351,7 +362,7 @@ try {
     },
     close: closeOptions,
     read: readSettings,
-    version: "0.40.2"
+    version: "0.42.2"
   };
 } catch (e) {}
 
