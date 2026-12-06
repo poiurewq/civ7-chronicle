@@ -1458,7 +1458,7 @@ try {
     open: openHof,
     close: closeHof,
     storageBox: optionsStorageBox,
-    version: "0.42.2"
+    version: "0.44.0"
   };
 } catch (e) {
   try {
@@ -1466,7 +1466,7 @@ try {
       open: openHof,
       close: closeHof,
       storageBox: optionsStorageBox,
-      version: "0.42.2"
+      version: "0.44.0"
     };
   } catch (e2) {}
 }
@@ -1559,7 +1559,7 @@ scheduleInstall(function() {
       });
     } catch (e) {}
   }
-  console.error(`[ozq-chronicle] loaded v0.42.2 (${IS_GAME ? "game" : "shell"})`);
+  console.error(`[ozq-chronicle] loaded v0.44.0 (${IS_GAME ? "game" : "shell"})`);
 });
 
 export { };

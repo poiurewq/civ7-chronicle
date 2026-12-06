@@ -50,10 +50,10 @@ let _storeLayoutCache = null;
 
 const NO_STORE = {};
 
-let _trendSourceCache = null, _probeTrendCache = null, _gameLogSpliceCache = null, _stockSnapshotCache = null;
+let _trendSourceCache = null, _probeTrendCache = null, _gameLogSpliceCache = null, _stockSnapshotCache = null, _civNameCache = null;
 
 function invalidateOpenCaches() {
-  _storeLayoutCache = null, _stockSnapshotCache = null, _trendSourceCache = null, 
+  _storeLayoutCache = null, _stockSnapshotCache = null, _civNameCache = null, _trendSourceCache = null, 
   _probeTrendCache = null, _gameLogSpliceCache = null, _visiblePidCache = null, _relVisibleCache = null, 
   _hiddenMajorCount = null;
 }
@@ -92,7 +92,7 @@ function loadLoggerStore() {
 
 const isMajorPid = makeIsMajorPid(loadLoggerStore);
 
-let openedFromEndGame = !1, fogOn = !1, unitFogOn = !1, _visiblePidCache = null, _relVisibleCache = null, _hiddenMajorCount = null, hasMetThrewLogged = !1, revealThrewLogged = !1;
+let openedFromEndGame = !1, fogOn = !1, unitFogOn = !1, milRivalsHidden = !1, _visiblePidCache = null, _relVisibleCache = null, _hiddenMajorCount = null, hasMetThrewLogged = !1, revealThrewLogged = !1;
 
 function localPlayerId() {
   try {
@@ -127,6 +127,10 @@ function isVisiblePid(pid) {
 
 function isVisibleMajorPid(pid) {
   return isMajorPid(pid) && isVisiblePid(pid);
+}
+
+function isVisibleTrendPid(pid, trend) {
+  return !!isVisibleMajorPid(pid) && (!(trend && trend.milRivals && milRivalsHidden) || Number(pid) === localPlayerId());
 }
 
 function isVisibleReligionHash(hash) {
@@ -543,6 +547,13 @@ const CATEGORIES = [ "Research", "Economy", "Society", "Expansion", "Military", 
       scale: 100,
       dp: 0
     }
+  }
+}, {
+  id: "mil",
+  category: "Military",
+  trend: {
+    loggerKey: "mil",
+    milRivals: !0
   }
 }, {
   id: "uKill",
@@ -997,7 +1008,7 @@ function countLoggerTurns(metric, layout, earliestCi) {
   const valueOf = loggerValueOf(metric);
   return countTurnsWhere(turnRow => {
     const p = turnRow && turnRow.p || {};
-    for (const pid in p) if (isVisibleMajorPid(pid) && null != valueOf(p[pid], p)) return !0;
+    for (const pid in p) if (isVisibleTrendPid(pid, metric) && null != valueOf(p[pid], p)) return !0;
     return !1;
   }, layout, earliestCi);
 }
@@ -1045,11 +1056,11 @@ function standAvailable(metric) {
   }
 }
 
-function majorPidsIn(layout) {
+function majorPidsIn(layout, trend) {
   const pids = new Set;
   for (const L of layout) for (const t of L.turns) {
     const turnRow = L.age.turns[t], p = turnRow && turnRow.p || {};
-    for (const pid in p) isVisibleMajorPid(pid) && pids.add(pid);
+    for (const pid in p) isVisibleTrendPid(pid, trend) && pids.add(pid);
   }
   return pids;
 }
@@ -1192,7 +1203,7 @@ function buildLoggerDatasets(metric) {
   }(metric);
   const splice = gameLogSplice(metric), out = buildSeriesDatasets(metric, {
     count: (layout, earliestCi) => countLoggerTurns(metric, layout, earliestCi),
-    seriesKeys: majorPidsIn,
+    seriesKeys: layout => majorPidsIn(layout, metric),
     reader: pid => makePlayerSeries(metric, pid),
     style: pid => {
       const color = ownerColor({
@@ -1388,39 +1399,13 @@ function isPlayerAlive(pid) {
 }
 
 function buildStandings(trend, at) {
-  if (at) return function(trend, at) {
-    const src = trendSource(trend);
-    if (!src || !src.datasets || !src.datasets.length) return null;
-    const x = sourceXAt(src, at.pos);
-    if (null == x) return null;
-    const rows = [];
-    for (const ds of src.datasets) {
-      const y = valueAtOrBefore(ds.data, x);
-      null != y && isFinite(Number(y)) && ((null == ds.pid || trend.includeDead || at.living.has(Number(ds.pid))) && rows.push({
-        pid: null != ds.pid ? Number(ds.pid) : null,
-        label: ds.label,
-        value: Number(y),
-        color: ds.borderColor
-      }));
-    }
-    if (!rows.length) return null;
-    return rows.sort(trend.lowerBetter ? (a, b) => a.value - b.value : (a, b) => b.value - a.value), 
-    {
-      labels: rows.map(r => r.label),
-      data: rows.map(r => r.value),
-      colors: rows.map(r => r.color),
-      pids: rows.map(r => r.pid),
-      indexAxis: "x",
-      catTitle: trend.religionKey ? T("LOC_CHRONICLE_RELIGION") : "",
-      signed: !!trend.signed
-    };
-  }(trend, at);
+  if (at) return standingsAtTurn(trend, at);
   if (trend.religionKey) return function(trend) {
     const key = trend.religionKey, relCat = T("LOC_CHRONICLE_RELIGION"), empty = {
       labels: [],
       data: [],
       colors: [],
-      indexAxis: "x",
+      indexAxis: "y",
       catTitle: relCat,
       signed: !1
     };
@@ -1455,7 +1440,7 @@ function buildStandings(trend, at) {
       labels: rows.map(r => r.label),
       data: rows.map(r => r.value),
       colors: rows.map(r => r.color),
-      indexAxis: "x",
+      indexAxis: "y",
       catTitle: relCat,
       signed: !1
     };
@@ -1464,7 +1449,7 @@ function buildStandings(trend, at) {
   for (const [pid, y] of function(trend) {
     const out = new Map, ctx = trendLayout(trend);
     if (!ctx || !ctx.layout.length) return out;
-    for (const pid of majorPidsIn(ctx.layout)) {
+    for (const pid of majorPidsIn(ctx.layout, trend)) {
       const reader = makePlayerSeries(trend, pid);
       let last = null;
       for (const L of ctx.layout) {
@@ -1495,7 +1480,7 @@ function buildStandings(trend, at) {
     data: rows.map(r => r.value),
     colors: rows.map(r => r.color),
     pids: rows.map(r => r.pid),
-    indexAxis: "x",
+    indexAxis: "y",
     catTitle: "",
     signed: !!trend.signed
   };
@@ -1513,6 +1498,33 @@ function valueAtOrBefore(data, x) {
     data[mid].x <= x + 1e-9 ? (y = data[mid].y, lo = mid + 1) : hi = mid - 1;
   }
   return y;
+}
+
+function standingsAtTurn(trend, at) {
+  const src = trendSource(trend);
+  if (!src || !src.datasets || !src.datasets.length) return null;
+  const x = sourceXAt(src, at.pos);
+  if (null == x) return null;
+  const rows = [];
+  for (const ds of src.datasets) {
+    const y = valueAtOrBefore(ds.data, x);
+    null != y && isFinite(Number(y)) && ((null == ds.pid || trend.includeDead || at.living.has(Number(ds.pid))) && rows.push({
+      pid: null != ds.pid ? Number(ds.pid) : null,
+      label: ds.label,
+      value: Number(y),
+      color: ds.borderColor
+    }));
+  }
+  return rows.length ? (rows.sort(trend.lowerBetter ? (a, b) => a.value - b.value : (a, b) => b.value - a.value), 
+  {
+    labels: rows.map(r => r.label),
+    data: rows.map(r => r.value),
+    colors: rows.map(r => r.color),
+    pids: rows.map(r => r.pid),
+    indexAxis: "y",
+    catTitle: trend.religionKey ? T("LOC_CHRONICLE_RELIGION") : "",
+    signed: !!trend.signed
+  }) : null;
 }
 
 const BASE_RELIGION_TYPES = [ "RELIGION_BUDDHISM", "RELIGION_CATHOLICISM", "RELIGION_CONFUCIANISM", "RELIGION_HINDUISM", "RELIGION_ISLAM", "RELIGION_JUDAISM", "RELIGION_ORTHODOXY", "RELIGION_PROTESTANTISM", "RELIGION_SHINTO", "RELIGION_SIKHISM", "RELIGION_TAOISM", "RELIGION_ZOROASTRIANISM", "RELIGION_CUSTOM_1", "RELIGION_CUSTOM_2", "RELIGION_CUSTOM_3", "RELIGION_CUSTOM_4", "RELIGION_CUSTOM_5", "RELIGION_CUSTOM_6", "RELIGION_CUSTOM_7", "RELIGION_CUSTOM_8", "RELIGION_CUSTOM_9", "RELIGION_CUSTOM_10", "RELIGION_CUSTOM_11", "RELIGION_CUSTOM_12" ];
@@ -2133,7 +2145,7 @@ function scrubValueAtOrBeforeX(data, x) {
   return y;
 }
 
-function scrubCollectItems(chart, x, fmtVal) {
+function scrubCollectItems(chart, x, state) {
   const items = [], datasets = chart.data.datasets || [];
   for (let di = 0; di < datasets.length; di++) {
     const meta = chart.getDatasetMeta(di);
@@ -2141,9 +2153,10 @@ function scrubCollectItems(chart, x, fmtVal) {
     const ds = datasets[di], y = scrubValueAtOrBeforeX(ds.data, x);
     null != y && isFinite(Number(y)) && items.push({
       label: ds.label || "",
+      civ: state.civOf && null != ds.pid ? state.civOf(ds.pid, x) : "",
       color: ds.borderColor || "#E8E2D0",
       y: Number(y),
-      text: fmtVal(y)
+      text: state.fmtVal(y)
     });
   }
   return items.sort((a, b) => b.y - a.y), items;
@@ -2156,15 +2169,23 @@ function paintScrubTip(tip, turnTitle, items) {
   title.textContent = turnTitle, title.setAttribute("style", "color:#F5EFDD;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"), 
   tip.appendChild(title);
   for (let i = 0; i < items.length; i++) {
-    const it = items[i], row = document.createElement("div");
-    row.setAttribute("style", "display:flex;flex-direction:row;align-items:center;margin-top:3px;min-width:0;width:100%");
+    const it = items[i], entry = document.createElement("div");
+    entry.setAttribute("style", "margin-top:3px;min-width:0;width:100%");
+    const row = document.createElement("div");
+    row.setAttribute("style", "display:flex;flex-direction:row;align-items:center;min-width:0;width:100%");
     const sw = document.createElement("div");
     sw.setAttribute("style", "width:10px;height:10px;margin-right:8px;flex-shrink:0;background-color:" + it.color);
     const name = document.createElement("div");
     name.textContent = it.label || "", name.setAttribute("style", "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap");
     const val = document.createElement("div");
-    val.textContent = it.text, val.setAttribute("style", "flex-shrink:0;margin-left:10px;white-space:nowrap"), 
-    row.appendChild(sw), row.appendChild(name), row.appendChild(val), tip.appendChild(row);
+    if (val.textContent = it.text, val.setAttribute("style", "flex-shrink:0;margin-left:10px;white-space:nowrap"), 
+    row.appendChild(sw), row.appendChild(name), row.appendChild(val), entry.appendChild(row), 
+    it.civ) {
+      const civ = document.createElement("div");
+      civ.textContent = it.civ, civ.setAttribute("style", "margin-left:18px;font-size:0.78rem;color:#8A7F63;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"), 
+      entry.appendChild(civ);
+    }
+    tip.appendChild(entry);
   }
   tip.style.display = "block";
 }
@@ -2235,6 +2256,7 @@ function bindTrendsScrubber(chart, opts) {
     onPin: opts.onPin,
     onDrag: opts.onDrag,
     fmtVal: opts.fmtVal,
+    civOf: opts.civOf,
     start: opts.start,
     end: opts.end,
     tip: tip,
@@ -2268,7 +2290,7 @@ function bindTrendsScrubber(chart, opts) {
       null != end && isFinite(end) && end >= start && x > end && (x = Math.round(end)), 
       x;
     }(chart, rawX, state.start, state.end);
-    state.x = x, state.items = scrubCollectItems(chart, x, state.fmtVal), paintScrubTip(state.tip, state.turnLabel(x), state.items);
+    state.x = x, state.items = scrubCollectItems(chart, x, state), paintScrubTip(state.tip, state.turnLabel(x), state.items);
     const px = xScale.getPixelForValue(x);
     positionScrubTip(state.tip, chart, px), state.onDrag && state.toTurn && state.onDrag(state.toTurn(x)), 
     setTrendsHoverTooltipEnabled(chart, !1);
@@ -2301,7 +2323,7 @@ function setTrendsPin(chart, x) {
   const state = chart && chart.$ozqScrub;
   if (state) if (null != x) {
     if (chart.scales && chart.scales.x && chart.chartArea) {
-      state.active = !0, state.pinned = !0, state.x = x, state.items = scrubCollectItems(chart, x, state.fmtVal), 
+      state.active = !0, state.pinned = !0, state.x = x, state.items = scrubCollectItems(chart, x, state), 
       paintScrubTip(state.tip, state.turnLabel(x), state.items), positionScrubTip(state.tip, chart, chart.scales.x.getPixelForValue(x)), 
       setTrendsHoverTooltipEnabled(chart, !1);
       try {
@@ -2356,6 +2378,307 @@ const ozqScrubberPlugin = {
     detachTrendsScrubber(chart);
   }
 };
+
+function easeInOut(f) {
+  return f < .5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f);
+}
+
+function chartDatasets(src) {
+  return src.datasets.map(ds => Object.assign({}, ds));
+}
+
+function lineRaceFrame(chart, xs, i, f) {
+  let L = chart.$ozqLine;
+  if (!L) {
+    if (!(chart.scales && chart.scales.y && chart.options.scales && chart.options.scales.y)) return;
+    const yo = chart.options.scales.y;
+    L = chart.$ozqLine = {
+      full: chart.data.datasets.map(ds => ds.data),
+      min: yo.min,
+      max: yo.max,
+      hx: null
+    }, yo.min = chart.scales.y.min, yo.max = chart.scales.y.max, endTrendsScrub(chart);
+  }
+  const a = xs[i], b = xs[Math.min(i + 1, xs.length - 1)], hx = isFinite(a) && isFinite(b) ? a + (b - a) * f : a;
+  if (hx !== L.hx) {
+    L.hx = hx, chart.data.datasets.forEach((ds, di) => {
+      ds.data = function(data, hx) {
+        if (!(data && data.length && hx >= data[0].x)) return [];
+        let lo = 0, hi = data.length - 1, k = -1;
+        for (;lo <= hi; ) {
+          const mid = lo + hi >> 1;
+          data[mid].x <= hx + 1e-9 ? (k = mid, lo = mid + 1) : hi = mid - 1;
+        }
+        const out = data.slice(0, k + 1), a = data[k], b = data[k + 1];
+        return b && a.x < hx && null != a.y && null != b.y && isFinite(a.y) && isFinite(b.y) && out.push({
+          x: hx,
+          y: a.y + (b.y - a.y) * (hx - a.x) / (b.x - a.x)
+        }), out;
+      }(L.full[di], hx);
+    });
+    try {
+      chart.update("none");
+    } catch (e) {}
+  }
+}
+
+const raceBaseCache = new WeakMap;
+
+function buildRaceFrames(trend, ats) {
+  let byTrend = raceBaseCache.get(ats);
+  return byTrend || (byTrend = new Map, raceBaseCache.set(ats, byTrend)), byTrend.has(trend) || byTrend.set(trend, function(trend, ats) {
+    const order = [], info = new Map, frames = ats.map(at => {
+      const m = new Map, res = at ? standingsAtTurn(trend, at) : buildStandings(trend);
+      return res && res.data ? (res.data.forEach((v, r) => {
+        const pid = res.pids ? res.pids[r] : null, key = null != pid ? "p" + pid : "l" + res.labels[r];
+        info.has(key) || (info.set(key, {
+          label: res.labels[r],
+          color: res.colors[r],
+          pid: pid
+        }), order.push(key)), m.set(key, {
+          value: Number(v),
+          rank: r
+        });
+      }), m) : m;
+    }), hiOf = m => {
+      let v = 0;
+      for (const e of m.values()) e.value > v && (v = e.value);
+      return v;
+    }, loOf = m => {
+      let v = 0;
+      for (const e of m.values()) e.value < v && (v = e.value);
+      return v;
+    }, next = j => frames[Math.min(j + 1, frames.length - 1)], hiAhead = frames.map((m, j) => Math.max(hiOf(m), hiOf(next(j)))), loAhead = frames.map((m, j) => Math.min(loOf(m), loOf(next(j))));
+    return {
+      order: order,
+      info: info,
+      frames: frames,
+      hiAhead: hiAhead,
+      loAhead: loAhead,
+      signed: !!trend.signed,
+      lowerBetter: !!trend.lowerBetter,
+      layout: {}
+    };
+  }(trend, ats)), Object.assign({}, byTrend.get(trend), {
+    cur: [],
+    slide: new Map,
+    seeded: !1,
+    n: 1
+  });
+}
+
+function standValueBounds(R, i, f) {
+  const j = Math.min(i + 1, R.frames.length - 1), hi = R.hiAhead[i] + (R.hiAhead[j] - R.hiAhead[i]) * f, lo = R.loAhead[i] + (R.loAhead[j] - R.loAhead[i]) * f;
+  return {
+    min: R.signed && lo < 0 ? 1.08 * lo : 0,
+    max: hi > 0 ? 1.08 * hi : 1
+  };
+}
+
+function raceFrame(chart, i, f, now) {
+  const R = chart.$ozqRace;
+  if (!R) return;
+  const fr = function(R, i, f, now) {
+    const a = R.frames[i] || new Map, b = R.frames[Math.min(i + 1, R.frames.length - 1)] || a, n = Math.max(1, a.size + (b.size - a.size) * easeInOut(f)), rows = [];
+    for (const key of R.order) {
+      const pa = a.get(key), pb = b.get(key);
+      if (!pa && !pb) continue;
+      const y0 = pa ? pa.value : 0, y1 = pb ? pb.value : 0;
+      rows.push({
+        key: key,
+        y: y0 + (y1 - y0) * f,
+        tie: pa ? pa.rank : 1e3 + pb.rank
+      });
+    }
+    rows.sort((p, q) => (R.lowerBetter ? p.y - q.y : q.y - p.y) || p.tie - q.tie);
+    const pos = new Map;
+    R.cur = [];
+    const first = !R.seeded;
+    R.seeded = !0, rows.forEach((r, slot) => {
+      let s = R.slide.get(r.key);
+      if (!s) {
+        const from = first ? slot : Math.ceil(n);
+        s = {
+          from: from,
+          to: from,
+          t0: now
+        }, R.slide.set(r.key, s);
+      }
+      const slid = () => s.from + (s.to - s.from) * easeInOut(Math.min(1, (now - s.t0) / 300));
+      s.to !== slot && (s.from = slid(), s.to = slot, s.t0 = now);
+      const at = slid();
+      pos.set(r.key, {
+        slot: at,
+        value: r.y
+      }), R.cur.push({
+        key: r.key,
+        x: at
+      });
+    });
+    for (const key of R.slide.keys()) pos.has(key) || R.slide.delete(key);
+    R.n = n;
+    const data = R.order.map(key => {
+      const p = pos.get(key);
+      return p ? {
+        x: p.value,
+        y: p.slot
+      } : {
+        x: 0,
+        y: Math.ceil(n)
+      };
+    });
+    return Object.assign({
+      data: data,
+      n: n
+    }, standValueBounds(R, i, f));
+  }(R, i, f, now);
+  chart.data.datasets[0].data = fr.data;
+  const sc = chart.options.scales;
+  sc.y.max = fr.n - .5, sc.x.min = fr.min, sc.x.max = fr.max;
+  try {
+    chart.update("none");
+  } catch (err) {}
+}
+
+function measureTickTexts(scale, texts) {
+  const ctx = scale.ctx;
+  let w = 0;
+  try {
+    ctx.save(), ctx.font = Chart.helpers.toFont(scale.options.ticks.font).string;
+    for (const t of texts) w = Math.max(w, ctx.measureText(String(t)).width);
+    ctx.restore();
+  } catch (e) {}
+  return w;
+}
+
+function standingsConfig(R, o) {
+  const L = R.layout || (R.layout = {}), colors = R.order.map(k => R.info.get(k).color);
+  let bound = 0;
+  for (let k = 0; k < R.frames.length; k++) {
+    const b = standValueBounds(R, k, 0);
+    bound = Math.max(bound, Math.abs(b.max), Math.abs(b.min));
+  }
+  return {
+    type: "bar",
+    data: {
+      datasets: [ {
+        data: [],
+        backgroundColor: colors,
+        borderColor: colors,
+        borderWidth: 0
+      } ]
+    },
+    plugins: [ {
+      id: "ozqStandBars",
+      afterLayout(chart) {
+        const ca = chart.chartArea;
+        ca && (chart.data.datasets[0].barThickness = Math.max(1, .72 * (ca.bottom - ca.top) / R.n));
+      },
+      beforeDraw(chart) {
+        const xs = chart.scales.x;
+        if (!xs || xs.$ozqCentredTitle) return;
+        xs.$ozqCentredTitle = !0;
+        const own = xs.drawTitle;
+        xs.drawTitle = function() {
+          const l = this.left, r = this.right;
+          this.left = 0, this.right = this.chart.width;
+          try {
+            own.call(this);
+          } finally {
+            this.left = l, this.right = r;
+          }
+        };
+      },
+      beforeDatasetsDraw(chart) {
+        const ca = chart.chartArea, ctx = chart.ctx;
+        if (!ca) return;
+        const x = Math.round(ca.right) - .5;
+        ctx.save(), ctx.strokeStyle = "#4A4034", ctx.lineWidth = 1, ctx.beginPath(), ctx.moveTo(x, ca.top), 
+        ctx.lineTo(x, ca.bottom), ctx.stroke(), ctx.restore();
+      }
+    } ],
+    options: {
+      indexAxis: "y",
+      maintainAspectRatio: !1,
+      animation: !1,
+      color: "#E8E2D0",
+      plugins: {
+        legend: {
+          display: !1
+        },
+        title: {
+          display: !1
+        },
+        tooltip: o.tip ? {
+          mode: "nearest",
+          intersect: !0,
+          callbacks: o.tip
+        } : {
+          enabled: !1
+        }
+      },
+      scales: {
+        y: {
+          type: "linear",
+          min: -.5,
+          max: .5,
+          reverse: !0,
+          offset: !1,
+          title: axisTitle(o.catTitle),
+          afterBuildTicks: axis => {
+            const ticks = [];
+            for (let v = 0; v <= axis.max; v++) ticks.push({
+              value: v
+            });
+            axis.ticks = ticks;
+          },
+          afterFit: scale => {
+            null == L.nameW && (L.nameW = measureTickTexts(scale, R.order.map(k => R.info.get(k).label)));
+            const ls = scale._labelSizes;
+            ls && ls.widest && (scale.width += Math.max(0, L.nameW - ls.widest.width));
+          },
+          ticks: {
+            ...o.tickOpts,
+            autoSkip: !1,
+            callback: v => function(R, v) {
+              let best = null, bestD = .5;
+              for (const c of R.cur) {
+                const d = Math.abs(c.x - v);
+                d < bestD && (bestD = d, best = c.key);
+              }
+              return best ? R.info.get(best).label : "";
+            }(R, v)
+          },
+          grid: {
+            color: "#4A4034",
+            offset: !0
+          }
+        },
+        x: {
+          type: "linear",
+          min: 0,
+          max: 1,
+          title: axisTitle(o.valueTitle),
+          afterFit: scale => {
+            if (null == L.valPad) {
+              const t = o.fmtTick;
+              L.valPad = Math.ceil(measureTickTexts(scale, [ t(Math.round(bound)), t(-Math.round(bound)) ]) / 2) + 4;
+            }
+            L.valPad = Math.max(L.valPad, Math.ceil(scale.paddingLeft), Math.ceil(scale.paddingRight)), 
+            scale.paddingLeft = L.valPad, scale.paddingRight = L.valPad;
+          },
+          ticks: {
+            ...o.valTicks,
+            includeBounds: !1
+          },
+          grid: {
+            color: "#4A4034"
+          }
+        }
+      }
+    }
+  };
+}
 
 function chartReachesTurn(metric, view, at) {
   if (!at || !metric) return !0;
@@ -2472,17 +2795,41 @@ function renderChart(ui, metric, view, page) {
         }
       }
     };
-  } else if ("live" === metric.kind || "stand" === view) {
-    const isLive = "live" === metric.kind, past = !isLive && ui.at ? buildStandings(metric.trend, ui.at) : null;
-    if (isLive && isHistoricalView() && bankedSettlementRows().length > 0) setNote(ui, cantShowNote(ui, T("LOC_CHRONICLE_NOTE_BANKED")), metric); else if (past) setNote(ui, sourceLabel(trendSource(metric.trend)), metric); else {
-      const stand = [ T("LOC_CHRONICLE_CURRENT_STANDINGS") ];
-      !isLive && metric.trend && stand.unshift(sourceLabel(trendSource(metric.trend))), 
-      setNote(ui, cantShowNote(ui, stand.join("  ·  ")), metric);
-    }
-    const res = past || (isLive ? metric.compute() : buildStandings(metric.trend)), hasData = res && res.data && res.data.length > 0;
+  } else if ("live" !== metric.kind && "stand" === view) {
+    const ats = ui.play ? ui.play.ats : ui.ats && ui.ats.length ? ui.ats : [ null ], R = buildRaceFrames(metric.trend, ats), nowIdx = ats.length - 1;
+    let idx = ui.play ? ui.play.i : Math.min(nowIdx, null != ui.atIndex ? ui.atIndex : nowIdx);
+    const past = !ui.play && idx < nowIdx && R.frames[idx].size > 0;
+    ui.play || past || (idx = nowIdx), ui.play || past ? setNote(ui, sourceLabel(trendSource(metric.trend)), metric) : setNote(ui, cantShowNote(ui, [ sourceLabel(trendSource(metric.trend)), T("LOC_CHRONICLE_CURRENT_STANDINGS") ].join("  ·  ")), metric);
+    const hasData = ui.play ? R.order.length > 0 : R.frames[idx].size > 0;
     if (setNoData(ui.canvas, hasData ? "" : T("LOC_CHRONICLE_NO_DATA_AVAILABLE", metricLabel(metric))), 
     !hasData) return;
-    const horiz = "y" === res.indexAxis, valueTitle = isLive ? res.valueTitle : metricYTitle(metric.id), catAxis = {
+    const dpOpt = metric.trend.ratioKey && null != metric.trend.ratioKey.dp ? {
+      dp: metric.trend.ratioKey.dp
+    } : void 0, civCi = past ? ats[idx].pos.ci : null, tip = ui.play ? null : {
+      title: items => {
+        const inf = items && items.length ? R.info.get(R.order[items[0].dataIndex]) : null;
+        return inf ? leaderWithCiv(inf.label, null == inf.pid || metric.trend.religionKey ? "" : civNameAt(inf.pid, civCi)) : "";
+      },
+      label: item => formatChartNumber(item.parsed.x, dpOpt) + pct
+    };
+    config = standingsConfig(R, {
+      tickOpts: tickOpts,
+      valTicks: valTicks,
+      fmtTick: valTicks.callback,
+      tip: tip,
+      catTitle: metric.trend.religionKey ? T("LOC_CHRONICLE_RELIGION") : "",
+      valueTitle: metricYTitle(metric.id)
+    }), config._ozqStand = {
+      R: R,
+      i: idx,
+      f: ui.play ? ui.play.f : 0
+    };
+  } else if ("live" === metric.kind) {
+    isHistoricalView() && bankedSettlementRows().length > 0 ? setNote(ui, cantShowNote(ui, T("LOC_CHRONICLE_NOTE_BANKED")), metric) : setNote(ui, cantShowNote(ui, T("LOC_CHRONICLE_CURRENT_STANDINGS")), metric);
+    const res = metric.compute(), hasData = res && res.data && res.data.length > 0;
+    if (setNoData(ui.canvas, hasData ? "" : T("LOC_CHRONICLE_NO_DATA_AVAILABLE", metricLabel(metric))), 
+    !hasData) return;
+    const horiz = "y" === res.indexAxis, catAxis = {
       type: "category",
       title: axisTitle(res.catTitle),
       ticks: tickOpts,
@@ -2492,14 +2839,12 @@ function renderChart(ui, metric, view, page) {
     }, valAxis = {
       type: "linear",
       min: res.signed ? void 0 : 0,
-      title: axisTitle(valueTitle),
+      title: axisTitle(res.valueTitle),
       ticks: valTicks,
       grid: {
         color: "#4A4034"
       }
-    }, dpOpt = !isLive && metric.trend && metric.trend.ratioKey && null != metric.trend.ratioKey.dp ? {
-      dp: metric.trend.ratioKey.dp
-    } : void 0;
+    };
     config = {
       type: "bar",
       data: {
@@ -2525,7 +2870,8 @@ function renderChart(ui, metric, view, page) {
           },
           tooltip: {
             callbacks: {
-              label: item => formatChartNumber(null != item.parsed ? horiz ? item.parsed.x : item.parsed.y : item.raw, dpOpt) + pct
+              title: items => items && items.length ? items[0].label : "",
+              label: item => formatChartNumber(null != item.parsed ? horiz ? item.parsed.x : item.parsed.y : item.raw) + pct
             }
           }
         },
@@ -2546,8 +2892,8 @@ function renderChart(ui, metric, view, page) {
     {
       const {datasets: datasets, start: start, end: end} = src;
       setNoData(ui.canvas, "");
-      const gl = src.gameLog, provenance = (gl ? [ gameLogNote(src), gl.only ? "" : T("LOC_CHRONICLE_SOURCE_LOGGER") ] : [ sourceLabel(src), src.startedLate ? T("LOC_CHRONICLE_TRACKED_SINCE", prettifyType(src.firstAgeLabel), src.firstTurn) : "" ]).filter(Boolean).join("  ·  "), hint = datasets.length > 1 ? T("LOC_CHRONICLE_LEGEND_HINT") : "", pinX = ui.at ? sourceXAt(src, ui.at.pos) : null, note = [ provenance, hint ].filter(Boolean).join("  ·  ");
-      setNote(ui, ui.at && null == pinX ? cantShowNote(ui, note) : note, metric);
+      const gl = src.gameLog, provenance = (gl ? [ gameLogNote(src), gl.only ? "" : T("LOC_CHRONICLE_SOURCE_LOGGER") ] : [ sourceLabel(src), src.startedLate ? T("LOC_CHRONICLE_TRACKED_SINCE", prettifyType(src.firstAgeLabel), src.firstTurn) : "" ]).filter(Boolean).join("  ·  "), hint = datasets.length > 1 ? T("LOC_CHRONICLE_LEGEND_HINT") : "", pinX = ui.at ? sourceXAt(src, ui.at.pos) : ui.pinNow && ui.nowPos ? sourceXAt(src, ui.nowPos) : null, note = [ provenance, hint ].filter(Boolean).join("  ·  ");
+      setNote(ui, ui.at && null == pinX && !ui.play ? cantShowNote(ui, note) : note, metric);
       const turnLabel = x => {
         for (const b of src.blocks) {
           const bEndX = b.offset + (b.maxT - b.minT);
@@ -2560,6 +2906,9 @@ function renderChart(ui, metric, view, page) {
           t: b.minT + Math.round(x - b.offset)
         };
         return null;
+      }, civOf = (pid, x) => {
+        const tt = toTurn(x);
+        return tt ? civNameAt(pid, tt.ci) : "";
       }, dp = trend.ratioKey ? trend.ratioKey.dp : null, fmtVal = y => formatChartNumber(y, {
         dp: null != dp ? dp : Number.isInteger(Number(y)) ? null : 1
       }) + pct;
@@ -2574,7 +2923,7 @@ function renderChart(ui, metric, view, page) {
       config = {
         type: "line",
         data: {
-          datasets: datasets
+          datasets: chartDatasets(src)
         },
         plugins: [ ozqScrubberPlugin ],
         options: {
@@ -2608,7 +2957,7 @@ function renderChart(ui, metric, view, page) {
               bodyFont: tickFont,
               callbacks: {
                 title: items => items && items.length ? turnLabel(items[0].raw.x) : "",
-                label: item => T("LOC_CHRONICLE_VALUE_SEP", item.dataset.label, fmtVal(item.raw.y))
+                label: item => T("LOC_CHRONICLE_VALUE_SEP", leaderWithCiv(item.dataset.label, null != item.dataset.pid ? civOf(item.dataset.pid, item.raw.x) : ""), fmtVal(item.raw.y))
               }
             }
           },
@@ -2670,16 +3019,18 @@ function renderChart(ui, metric, view, page) {
       }, config._ozqScrubOpts = {
         turnLabel: turnLabel,
         toTurn: toTurn,
+        civOf: civOf,
         onPin: ui.onPin,
         onDrag: ui.onDrag,
         fmtVal: fmtVal,
         start: start,
         end: end,
-        pinX: pinX
+        pinX: ui.play ? null : pinX
       };
     }
   }
-  activeChart = new Chart(ui.canvas.getContext("2d"), config);
+  activeChart = new Chart(ui.canvas.getContext("2d"), config), config._ozqStand && (activeChart.$ozqRace = config._ozqStand.R, 
+  raceFrame(activeChart, config._ozqStand.i, config._ozqStand.f, Date.now()));
   const scrubOpts = config._ozqScrubOpts;
   scrubOpts && bindTrendsScrubber(activeChart, scrubOpts);
   const chart = activeChart;
@@ -2701,6 +3052,7 @@ function setNote(ui, text, metric, civsMode) {
     fog && parts.push(fog);
   }
   unitFogOn && metric && "UnitsOwnedByType" === metric.id && parts.push(T("LOC_CHRONICLE_FOG_UNIT_VISION")), 
+  milRivalsHidden && metric && metric.trend && metric.trend.milRivals && parts.push(T("LOC_CHRONICLE_FOG_OWN_ONLY")), 
   ui.note.textContent = parts.join("  ·  ");
 }
 
@@ -2958,7 +3310,7 @@ const chronicleInputHandler = {
         const hk = readHotkeys();
         let slot = null;
         for (let i = 0; i < codes.length && (slot = hotkeySlotForCode(hk, codes[i]), !slot); i++) ;
-        "openHof" === slot ? activeNav.openHof() : "openOptions" === slot ? activeNav.openOptions() : "catPrev" === slot ? activeNav.stepCategory(-1) : "catNext" === slot ? activeNav.stepCategory(1) : "chartPrev" === slot ? activeNav.stepChart(-1) : "chartNext" === slot ? activeNav.stepChart(1) : "pagePrev" === slot ? activeNav.secondaryPrev() : "pageNext" === slot ? activeNav.secondaryNext() : "leadersMode" === slot ? activeNav.toggleMode() : "leadersCompare" === slot ? activeNav.toggleCompare() : "leadersGrouped" === slot ? activeNav.toggleGrouped() : "leadersSelectAll" === slot ? activeNav.selectAllLeaders() : "leadersStatGroups" === slot ? activeNav.toggleAllGroups() : "turnPrev" === slot ? activeNav.stepTurn(-1) : "turnNext" === slot && activeNav.stepTurn(1);
+        "openHof" === slot ? activeNav.openHof() : "openOptions" === slot ? activeNav.openOptions() : "catPrev" === slot ? activeNav.stepCategory(-1) : "catNext" === slot ? activeNav.stepCategory(1) : "chartPrev" === slot ? activeNav.stepChart(-1) : "chartNext" === slot ? activeNav.stepChart(1) : "pagePrev" === slot ? activeNav.secondaryPrev() : "pageNext" === slot ? activeNav.secondaryNext() : "leadersMode" === slot ? activeNav.toggleMode() : "leadersCompare" === slot ? activeNav.toggleCompare() : "leadersGrouped" === slot ? activeNav.toggleGrouped() : "leadersSelectAll" === slot ? activeNav.selectAllLeaders() : "leadersStatGroups" === slot ? activeNav.toggleAllGroups() : "turnPrev" === slot ? activeNav.stepTurn(-1) : "turnNext" === slot ? activeNav.stepTurn(1) : "playPause" === slot && activeNav.togglePlay();
       }
       return !1;
     }
@@ -2969,7 +3321,7 @@ const chronicleInputHandler = {
 };
 
 function hotkeyHintText(mode, compare, turns) {
-  const h = readHotkeys(), openLabs = engineLabelsForAction("open-ozq-chronicle"), openPhrase = (openLabs.length ? openLabs.join(" / ") : "F2") + " " + T("LOC_CHRONICLE_TITLE"), cats = formatHotkeyCode(h.catPrev) + " " + formatHotkeyCode(h.catNext), charts = formatHotkeyCode(h.chartPrev) + " " + formatHotkeyCode(h.chartNext), page = formatHotkeyCode(h.pagePrev) + " " + formatHotkeyCode(h.pageNext), turnsHint = turns ? " · " + T("LOC_CHRONICLE_HOTKEY_HINT_TURNS", formatHotkeyCode(h.turnPrev) + " " + formatHotkeyCode(h.turnNext)) : "";
+  const h = readHotkeys(), openLabs = engineLabelsForAction("open-ozq-chronicle"), openPhrase = (openLabs.length ? openLabs.join(" / ") : "F2") + " " + T("LOC_CHRONICLE_TITLE"), cats = formatHotkeyCode(h.catPrev) + " " + formatHotkeyCode(h.catNext), charts = formatHotkeyCode(h.chartPrev) + " " + formatHotkeyCode(h.chartNext), page = formatHotkeyCode(h.pagePrev) + " " + formatHotkeyCode(h.pageNext), turnsHint = turns ? " · " + T("LOC_CHRONICLE_HOTKEY_HINT_TURNS", formatHotkeyCode(h.turnPrev) + " " + formatHotkeyCode(h.turnNext)) + (h.playPause ? " · " + T("LOC_CHRONICLE_HOTKEY_HINT_PLAY", formatHotkeyCode(h.playPause)) : "") : "";
   if ("civs" === mode) {
     const all = formatHotkeyCode(h.leadersStatGroups), grp = formatHotkeyCode(h.leadersGrouped), cmp = formatHotkeyCode(h.leadersCompare), mode = formatHotkeyCode(h.leadersMode);
     return (compare ? T("LOC_CHRONICLE_HOTKEY_HINT_CIVS_COMPARE", openPhrase, all, grp, formatHotkeyCode(h.leadersSelectAll), cmp, mode) : T("LOC_CHRONICLE_HOTKEY_HINT_CIVS", openPhrase, all, grp, charts, cmp, mode)) + turnsHint;
@@ -2986,7 +3338,7 @@ function onOverlayKeydown(e) {
   if (isEngineBoundHotkeyCode(code)) return;
   const hk = readHotkeys();
   let handled = !1;
-  if (code === hk.catPrev) handled = !!activeNav.stepCategory(-1); else if (code === hk.catNext) handled = !!activeNav.stepCategory(1); else if (code === hk.chartPrev) handled = !!activeNav.stepChart(-1); else if (code === hk.chartNext) handled = !!activeNav.stepChart(1); else if (code === hk.pagePrev) handled = !!activeNav.secondaryPrev(); else if (code === hk.pageNext) handled = !!activeNav.secondaryNext(); else if (code === hk.openHof) handled = !!activeNav.openHof(); else if (code === hk.openOptions) handled = !!activeNav.openOptions(); else if (code === hk.leadersMode) handled = !!activeNav.toggleMode(); else if (code === hk.leadersCompare) handled = !!activeNav.toggleCompare(); else if (code === hk.leadersGrouped) handled = !!activeNav.toggleGrouped(); else if (code === hk.leadersSelectAll) handled = !!activeNav.selectAllLeaders(); else if (code === hk.leadersStatGroups) handled = !!activeNav.toggleAllGroups(); else if (code === hk.turnPrev) handled = !!activeNav.stepTurn(-1); else if (code === hk.turnNext) handled = !!activeNav.stepTurn(1); else if (0 === code.indexOf("Digit") || 0 === code.indexOf("NumPad") || 0 === code.indexOf("Numpad")) {
+  if (code === hk.catPrev) handled = !!activeNav.stepCategory(-1); else if (code === hk.catNext) handled = !!activeNav.stepCategory(1); else if (code === hk.chartPrev) handled = !!activeNav.stepChart(-1); else if (code === hk.chartNext) handled = !!activeNav.stepChart(1); else if (code === hk.pagePrev) handled = !!activeNav.secondaryPrev(); else if (code === hk.pageNext) handled = !!activeNav.secondaryNext(); else if (code === hk.openHof) handled = !!activeNav.openHof(); else if (code === hk.openOptions) handled = !!activeNav.openOptions(); else if (code === hk.leadersMode) handled = !!activeNav.toggleMode(); else if (code === hk.leadersCompare) handled = !!activeNav.toggleCompare(); else if (code === hk.leadersGrouped) handled = !!activeNav.toggleGrouped(); else if (code === hk.leadersSelectAll) handled = !!activeNav.selectAllLeaders(); else if (code === hk.leadersStatGroups) handled = !!activeNav.toggleAllGroups(); else if (code === hk.turnPrev) handled = !!activeNav.stepTurn(-1); else if (code === hk.turnNext) handled = !!activeNav.stepTurn(1); else if (code === hk.playPause) handled = !!activeNav.togglePlay(); else if (0 === code.indexOf("Digit") || 0 === code.indexOf("NumPad") || 0 === code.indexOf("Numpad")) {
     const n = Number(code.replace("Digit", "").replace("NumPad", "").replace("Numpad", ""));
     n >= 1 && n <= 7 && (handled = !!activeNav.jumpCategory(n - 1));
   }
@@ -2999,12 +3351,12 @@ function closeOverlay() {
   activeChart && (activeChart.destroy(), activeChart = null), activeRoot && (forgetOverlay(activeRoot.id), 
   activeRoot.remove(), activeRoot = null), activeNav = null;
   const onClose = viewMode && viewMode.onClose;
-  if (viewMode = null, fogOn = !1, unitFogOn = !1, openedFromEndGame = !1, colorMapCache = null, 
-  invalidateOpenCaches(), function() {
+  if (viewMode = null, fogOn = !1, unitFogOn = !1, milRivalsHidden = !1, openedFromEndGame = !1, 
+  colorMapCache = null, invalidateOpenCaches(), function() {
     const s = suspendedOverlays.pop();
     s && (activeRoot = s.root, activeNav = s.nav || null, viewMode = s.viewMode, activeChart = s.activeChart, 
-    colorMapCache = s.colorMapCache, fogOn = !!s.fogOn, unitFogOn = !!s.unitFogOn, openedFromEndGame = !!s.openedFromEndGame, 
-    activeRoot.style.visibility = "", invalidateOpenCaches());
+    colorMapCache = s.colorMapCache, fogOn = !!s.fogOn, unitFogOn = !!s.unitFogOn, milRivalsHidden = !!s.milRivalsHidden, 
+    openedFromEndGame = !!s.openedFromEndGame, activeRoot.style.visibility = "", invalidateOpenCaches());
   }(), activeRoot || removeFrontInputHandler(chronicleInputHandler), "function" == typeof onClose) try {
     onClose();
   } catch (e) {}
@@ -3057,7 +3409,20 @@ function formatCivValue(v, dp, pct) {
   } : void 0) + (pct ? "%" : "");
 }
 
-function civIdentity(pid) {
+function civNameAt(pid, ci) {
+  const key = pid + ":" + ci;
+  if (_civNameCache || (_civNameCache = new Map), _civNameCache.has(key)) return _civNameCache.get(key);
+  let civ = "";
+  const ctx = ensureStoreLayout(), ages = ctx && ctx.store && ctx.store.ages, L = ages && (null == ci ? ctx.layout[ctx.layout.length - 1] : ctx.layout.find(x => x.age.ci === ci)), a = L && ages[L.age.key], t = a && a.civ && (a.civ[pid] || a.civ[String(pid)]);
+  return t && (civ = resolveTypeNameOrNull("Civilizations", t) || resolveTypeName("Civilizations", t)), 
+  _civNameCache.set(key, civ), civ;
+}
+
+function leaderWithCiv(leader, civ) {
+  return civ ? T("LOC_CHRONICLE_LEADER_CIV", leader, civ) : leader;
+}
+
+function civIdentity(pid, ci) {
   const owner = {
     ownerPlayer: pid
   }, store = loadLoggerStore(), players = store && store.meta && store.meta.players, rec = players && (players[pid] || players[String(pid)]);
@@ -3066,12 +3431,7 @@ function civIdentity(pid) {
     const pc = Configuration.getPlayer(pid);
     pc && pc.leaderTypeName && (leaderType = String(pc.leaderTypeName));
   } catch (e) {}
-  let civ = "";
-  const ctx = ensureStoreLayout();
-  if (ctx && store && store.ages) for (let i = ctx.layout.length - 1; i >= 0 && !civ; i--) {
-    const a = store.ages[ctx.layout[i].age.key], t = a && a.civ && (a.civ[pid] || a.civ[String(pid)]);
-    t && (civ = resolveTypeNameOrNull("Civilizations", t) || resolveTypeName("Civilizations", t));
-  }
+  const civ = civNameAt(pid, ci);
   return {
     pid: pid,
     name: ownerName(owner),
@@ -3130,7 +3490,7 @@ function buildCivStats(metrics, at) {
       return m && null != m.local ? Number(m.local) : -1;
     }
     return localPlayerId();
-  }(), pids = Array.from(living), ident = new Map(pids.map(p => [ p, civIdentity(p) ]));
+  }(), pids = Array.from(living), ident = new Map(pids.map(p => [ p, civIdentity(p, at ? at.pos.ci : null) ]));
   return pids.sort((a, b) => {
     if (a === me) return -1;
     if (b === me) return 1;
@@ -3349,7 +3709,7 @@ function makeCivsView(opts) {
   }
   function render() {
     !function() {
-      const key = stats.pids.join(",") + "|" + (inCompare() ? "c" + shownPicks().join(",") : "s" + shownPid());
+      const key = stats.pids.join(",") + "|" + (inCompare() ? "c" + shownPicks().join(",") : "s" + shownPid()) + "|" + stats.pids.map(p => stats.ident.get(p).civ).join(",");
       if (key !== listKey) {
         listKey = key, list.textContent = "";
         for (const pid of stats.pids) {
@@ -3435,22 +3795,47 @@ function makeCivsView(opts) {
   };
 }
 
-const NOTCH_SNAP_PX = 10;
+const NOTCH_SNAP_PX = 10, STRIP_SETTLE_MS = 180;
+
+const PLAY_BTN_W = "2.6rem";
+
+function makePlayButton(onClick) {
+  const el = civEl("div", "flex:none;display:flex;flex-direction:row;align-items:center;justify-content:center;box-sizing:border-box;width:" + PLAY_BTN_W + ";padding:5px 0;font-size:0.95rem;background:#1E1A14");
+  el.className = "font-title", el.appendChild(civEl("div", "visibility:hidden;width:0;overflow:hidden", "0"));
+  const glyph = civEl("div", "display:flex;flex-direction:row;align-items:center");
+  el.appendChild(glyph), el.style.border = "2px solid #FFD98A", el.style.cursor = "pointer", 
+  el.addEventListener("click", () => {
+    onClick();
+  });
+  const c = "#FFD98A", api = {
+    el: el,
+    glyph: glyph,
+    paint(s) {
+      if (glyph.textContent = "", "pause" === s) {
+        const bar = "width:4px;height:14px;background:" + c;
+        glyph.appendChild(civEl("div", bar + ";margin-right:3px")), glyph.appendChild(civEl("div", bar));
+      } else glyph.appendChild(civEl("div", "width:0;height:0;margin-left:3px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:11px solid " + c));
+    }
+  };
+  return api.paint("play"), api;
+}
 
 function openOverlayForStore(store, opts) {
   opts = opts || {}, store && store.ages && (activeRoot && (activeRoot.style.visibility = "hidden", 
-  activeChart && endTrendsScrub(activeChart), suspendedOverlays.push({
+  activeNav && activeNav.pausePlay && activeNav.pausePlay(), activeChart && endTrendsScrub(activeChart), 
+  suspendedOverlays.push({
     root: activeRoot,
     viewMode: viewMode,
     activeChart: activeChart,
     colorMapCache: colorMapCache,
     fogOn: fogOn,
     unitFogOn: unitFogOn,
+    milRivalsHidden: milRivalsHidden,
     openedFromEndGame: openedFromEndGame,
     nav: activeNav
   }), activeRoot = null, activeNav = null, viewMode = null, fogOn = !1, unitFogOn = !1, 
-  openedFromEndGame = !1, activeChart = null, colorMapCache = null, invalidateOpenCaches()), 
-  viewMode = {
+  milRivalsHidden = !1, openedFromEndGame = !1, activeChart = null, colorMapCache = null, 
+  invalidateOpenCaches()), viewMode = {
     store: store,
     title: opts.title || T("LOC_HOF_VIEWDETAILS"),
     caption: opts.caption || "",
@@ -3465,7 +3850,7 @@ try {
     close: closeOverlay,
     refreshDockButton: refreshDockButton,
     refreshPauseMenuButton: refreshPauseMenuButton,
-    version: "0.42.2"
+    version: "0.44.0"
   };
 } catch (e) {
   try {
@@ -3475,7 +3860,7 @@ try {
       close: closeOverlay,
       refreshDockButton: refreshDockButton,
       refreshPauseMenuButton: refreshPauseMenuButton,
-      version: "0.42.2"
+      version: "0.44.0"
     };
   } catch (e2) {}
 }
@@ -3523,6 +3908,13 @@ function openOverlay(opts) {
       return !!readSettings().unitFog;
     } catch (e) {
       return !0;
+    }
+  }(), milRivalsHidden = function() {
+    if (!fogContextAllows()) return !1;
+    try {
+      return !1 === readSettings().milRivals;
+    } catch (e) {
+      return !1;
     }
   }(), invalidateOpenCaches(), !historical) try {
     const log = "undefined" != typeof globalThis && globalThis.ozqChronicleLog || "undefined" != typeof window && window.ozqChronicleLog;
@@ -3654,6 +4046,7 @@ function openOverlay(opts) {
       selectAllLeaders: () => !1,
       toggleAllGroups: () => !1,
       stepTurn: () => !1,
+      togglePlay: () => !1,
       openHof: () => openHofFromHeader(),
       openOptions: () => openOptionsFromHeader()
     }, void document.body.appendChild(root);
@@ -3754,7 +4147,8 @@ function openOverlay(opts) {
       const i = timelineIndexOf(timeline, civMemory.turn);
       selIndex = null == i || i >= lastPos ? null : i;
     }
-  } else civMemory.turn = null;
+  } else civMemory.turn = null, civMemory.pinNow = !1;
+  let pinNow = null == selIndex && !!civMemory.pinNow;
   const atFor = i => {
     if (null == i) return null;
     const p = timeline.positions[i];
@@ -3764,9 +4158,18 @@ function openOverlay(opts) {
       label: T("LOC_CHRONICLE_AGE_TURN_SHORT", p.ageLabel, p.t)
     };
   };
-  ui.at = atFor(selIndex), ui.onPin = turn => {
-    setTurn(turn ? timelineIndexOf(timeline, turn) : null);
+  ui.at = atFor(selIndex);
+  const playAts = [];
+  for (let i = 0; i < lastPos; i++) playAts.push(atFor(i));
+  playAts.push(null), ui.ats = playAts, Object.defineProperty(ui, "atIndex", {
+    get: () => selIndex
+  }), ui.nowPos = lastPos >= 0 ? timeline.positions[lastPos] : null, Object.defineProperty(ui, "pinNow", {
+    get: () => pinNow
+  }), ui.onPin = turn => {
+    const i = turn ? timelineIndexOf(timeline, turn) : null;
+    setTurn(i, null != i && i >= lastPos);
   }, ui.onDrag = turn => {
+    stopPlay(!0);
     const i = turn ? timelineIndexOf(timeline, turn) : null;
     paintChip(atFor(null == i || i >= lastPos ? null : i));
   };
@@ -3780,63 +4183,107 @@ function openOverlay(opts) {
     civsRenderQueued || (civsRenderQueued = !0, requestAnimationFrame(() => {
       civsRenderQueued = !1, civsView && "civs" === curMode && civsView.setStats(civStatsAt(selIndex));
     }));
-  }, turnChip = civEl("div", "display:none;align-items:center;padding:5px 16px;font-size:0.95rem;letter-spacing:0.06em;box-sizing:border-box;background:#1E1A14;white-space:nowrap");
-  turnChip.className = "font-title", chipSlot.appendChild(turnChip);
-  let chipLive = !1;
+  }, turnChip = civEl("div", "display:none;align-items:center;padding:5px 16px;font-size:0.95rem;letter-spacing:0.06em;box-sizing:border-box;background:#1E1A14;white-space:nowrap;flex:none");
+  turnChip.className = "font-title", turnChip.appendChild(civEl("div", "visibility:hidden;width:0;overflow:hidden", "0"));
+  const chipText = civEl("div", "white-space:nowrap");
+  turnChip.appendChild(chipText);
+  const chipGroup = civEl("div", "position:relative;flex:none;display:flex;flex-direction:row;align-items:center");
+  chipSlot.appendChild(chipGroup), chipGroup.appendChild(turnChip);
+  const chipPlay = makePlayButton(() => {
+    togglePlay();
+  });
+  chipGroup.appendChild(chipPlay.el);
+  const playLabel = civEl("div", "position:absolute;left:0;top:0;width:100%;height:100%;display:none;flex-direction:row;align-items:center;justify-content:center;pointer-events:none;box-sizing:border-box;border:2px solid #FFD98A;background:#1E1A14;color:#FFD98A;font-size:0.95rem;letter-spacing:0.06em");
+  playLabel.className = "font-title", playLabel.appendChild(civEl("div", "width:0;height:0;margin-right:10px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:11px solid #FFD98A")), 
+  playLabel.appendChild(civEl("div", "white-space:nowrap", T("LOC_CHRONICLE_PLAY"))), 
+  playLabel.addEventListener("click", () => {
+    togglePlay();
+  }), chipGroup.appendChild(playLabel);
+  let stripPlay = null, chipLive = !1, chipOn = !1, chipRGB = "255,217,138";
   turnChip.addEventListener("click", () => {
-    chipLive && setTurn(null);
+    !chipOn && playableNow() ? togglePlay() : chipLive && setTurn(null);
   });
   let chipFit = 0, chipW = 0;
   const chipW88 = {}, paintChip = at => {
     void 0 === at && (at = ui.at);
     const on = !!at && "civs" !== curMode;
-    if (chipLive = on && chartReachesTurn(curMetric, curView, at), turnChip.style.display = on ? "flex" : "none", 
-    on) {
-      (() => {
-        if (chipFit) return;
-        chipFit = 1;
-        const items = [ {
-          text: T("LOC_CHRONICLE_TURN_NOW")
-        } ], ages = [];
-        for (const p of timeline.positions) ages.indexOf(p.ageLabel) >= 0 || (ages.push(p.ageLabel), 
-        items.push({
-          text: T("LOC_CHRONICLE_AGE_TURN_SHORT", p.ageLabel, 999)
-        }), items.push({
-          text: T("LOC_CHRONICLE_AGE_TURN_SHORT", p.ageLabel, 88),
-          age88: p.ageLabel
-        }));
-        const meter = civEl("div", "position:absolute;left:0;top:0;visibility:hidden;display:flex;flex-direction:row");
-        for (const it of items) {
-          const m = civEl("div", "flex:none;white-space:nowrap;font-size:0.95rem;letter-spacing:0.06em", it.text);
-          m.className = "font-title", meter.appendChild(m);
-        }
-        chipSlot.appendChild(meter);
-        let tries = 0;
-        const run = () => {
-          const widths = Array.prototype.slice.call(meter.children).map(c => {
-            try {
-              return c.getBoundingClientRect().width;
-            } catch (e) {
-              return 0;
-            }
-          }), w = Math.max.apply(null, widths);
-          !w && ++tries < 120 ? requestAnimationFrame(run) : (meter.parentNode && meter.parentNode.removeChild(meter), 
-          w ? (chipFit = 2, chipW = Math.ceil(w + 32 + 4 + 4), items.forEach((it, i) => {
-            it.age88 && (chipW88[it.age88] = widths[i]);
-          }), turnChip.style.width = chipW + "px", paintChip()) : chipFit = 0);
-        };
-        requestAnimationFrame(run);
-      })(), turnChip.textContent = chipLive ? at.label : T("LOC_CHRONICLE_TURN_NOW"), 
-      turnChip.style.color = chipLive ? "#FFD98A" : "#8A7F63", turnChip.style.border = "2px solid " + (chipLive ? "#FFD98A" : "#4A3F32"), 
-      turnChip.style.cursor = chipLive ? "pointer" : "default";
+    if (chipOn = on, chipLive = on && (!!ui.play || chartReachesTurn(curMetric, curView, at)), 
+    lastPos >= 1 && (() => {
+      if (chipFit) return;
+      chipFit = 1;
+      const items = [ {
+        text: T("LOC_CHRONICLE_TURN_NOW")
+      } ], ages = [];
+      for (const p of timeline.positions) ages.indexOf(p.ageLabel) >= 0 || (ages.push(p.ageLabel), 
+      items.push({
+        text: T("LOC_CHRONICLE_AGE_TURN_SHORT", p.ageLabel, 999)
+      }), items.push({
+        text: T("LOC_CHRONICLE_AGE_TURN_SHORT", p.ageLabel, 88),
+        age88: p.ageLabel
+      }));
+      const meter = civEl("div", "position:absolute;left:0;top:0;visibility:hidden;display:flex;flex-direction:row");
+      for (const it of items) {
+        const m = civEl("div", "flex:none;white-space:nowrap;font-size:0.95rem;letter-spacing:0.06em", it.text);
+        m.className = "font-title", meter.appendChild(m);
+      }
+      chipSlot.appendChild(meter);
+      let tries = 0;
+      const run = () => {
+        const widths = Array.prototype.slice.call(meter.children).map(c => {
+          try {
+            return c.getBoundingClientRect().width;
+          } catch (e) {
+            return 0;
+          }
+        }), w = Math.max.apply(null, widths);
+        !w && ++tries < 120 ? requestAnimationFrame(run) : (meter.parentNode && meter.parentNode.removeChild(meter), 
+        w ? (chipFit = 2, chipW = Math.ceil(w + 32 + 4 + 4), items.forEach((it, i) => {
+          it.age88 && (chipW88[it.age88] = widths[i]);
+        }), paintChip()) : chipFit = 0);
+      };
+      requestAnimationFrame(run);
+    })(), on) {
+      chipText.textContent = chipLive ? at.label : T("LOC_CHRONICLE_TURN_NOW"), chipRGB = chipLive ? "255,217,138" : "74,63,50", 
+      turnChip.style.color = chipLive ? "#FFD98A" : "#8A7F63", turnChip.style.cursor = chipLive ? "pointer" : "default";
       const w88 = chipLive && 2 === chipFit ? chipW88[at.pos.ageLabel] : null;
       turnChip.style.justifyContent = w88 ? "flex-start" : "center", turnChip.style.paddingLeft = (w88 ? Math.max(0, Math.round((chipW - 4 - w88) / 2)) : 16) + "px", 
       turnChip.style.paddingRight = (w88 ? 0 : 16) + "px";
     }
+    paintGroup();
   };
-  function setTurn(i) {
+  let morph = 1, morphFrom = 1, morphTo = 1, morphT0 = 0, morphRaf = 0, groupShown = !1;
+  const applyMorph = () => {
+    const m = morph, g = groupShown ? 8 * m : 0;
+    turnChip.style.marginRight = g + "px", turnChip.style.width = 2 === chipFit ? chipW + (groupShown ? 8 : 0) - g + "px" : "";
+    const edge = (rgb, a) => "2px solid rgb(" + rgb.split(",").map((c, j) => Math.round([ 30, 26, 20 ][j] + (Number(c) - [ 30, 26, 20 ][j]) * a)).join(",") + ")";
+    turnChip.style.border = edge(chipRGB, 1), turnChip.style.borderRight = edge(chipRGB, m), 
+    chipPlay.el.style.borderLeft = edge("255,217,138", m), chipText.style.opacity = String(m), 
+    chipPlay.glyph.style.opacity = String(m), playLabel.style.display = m < 1 ? "flex" : "none", 
+    playLabel.style.opacity = String(1 - m);
+  }, morphStep = () => {
+    morphRaf = 0;
+    const k = Math.min(1, (Date.now() - morphT0) / 220);
+    morph = morphFrom + (morphTo - morphFrom) * easeInOut(k), applyMorph(), k < 1 && (morphRaf = requestAnimationFrame(morphStep));
+  };
+  function paintGroup() {
+    const show = "civs" !== curMode && (playing || playableNow());
+    chipPlay.el.style.display = show ? "flex" : "none", turnChip.style.display = chipOn || show ? "flex" : "none";
+    const to = !show || chipOn || playing ? 1 : 0;
+    chipOn || (chipRGB = "255,217,138", turnChip.style.color = "#FFD98A", turnChip.style.cursor = "pointer");
+    const animate = show && groupShown;
+    if (groupShown = show, to !== morphTo || !animate && morph !== to) {
+      if (morphTo = to, animate) return morphFrom = morph, morphT0 = Date.now(), void (morphRaf || (morphRaf = requestAnimationFrame(morphStep)));
+      morphRaf && (cancelAnimationFrame(morphRaf), morphRaf = 0), morph = to;
+    }
+    applyMorph();
+  }
+  function setTurn(i, nowPin) {
+    endSettle(!1), stopPlay(!0);
+    const dirty = playDirty;
     null != i && i >= lastPos && (i = null);
-    const changed = i !== selIndex, reachedBefore = "civs" === curMode || chartReachesTurn(curMetric, curView, ui.at);
+    const changed = i !== selIndex, pinChanged = !!nowPin !== pinNow;
+    pinNow = !!nowPin, civMemory.pinNow = pinNow;
+    const reachedBefore = "civs" === curMode || chartReachesTurn(curMetric, curView, ui.at);
     selIndex = i;
     const at = atFor(i);
     if (ui.at = at, civMemory.turn = at ? {
@@ -3845,11 +4292,113 @@ function openOverlay(opts) {
     } : null, "civs" === curMode) return turnStrip && turnStrip.setIndex(null == i ? lastPos : i), 
     void (changed && queueCivsRender());
     paintChip();
-    activeChart && activeChart.$ozqScrub && "trend" === curView && curMetric && curMetric.trend && reachedBefore === chartReachesTurn(curMetric, curView, at) ? setTrendsPin(activeChart, at ? sourceXAt(trendSource(curMetric.trend), at.pos) : null) : changed && curMetric && renderPage();
+    const sc = activeChart && activeChart.$ozqScrub;
+    if (!dirty && sc && "trend" === curView && curMetric && curMetric.trend && reachedBefore === chartReachesTurn(curMetric, curView, at)) {
+      const src = trendSource(curMetric.trend);
+      setTrendsPin(activeChart, at ? sourceXAt(src, at.pos) : pinNow ? sourceXAt(src, ui.nowPos) : null);
+    } else (changed || dirty || pinChanged && "trend" === curView) && curMetric && renderPage();
+  }
+  let playing = !1, playRaf = 0, playPos = 0, playLast = 0, playDirty = !1;
+  const playXsByTrend = new Map;
+  function playXsFor(trend) {
+    if (playXsByTrend.has(trend)) return playXsByTrend.get(trend);
+    const src = trendSource(trend), xs = [];
+    let last = -1 / 0;
+    for (const p of timeline.positions) {
+      const x = sourceXAt(src, p);
+      null != x && (last = x), xs.push(last);
+    }
+    return playXsByTrend.set(trend, xs), xs;
+  }
+  function playableNow() {
+    return !(lastPos < 1) && ("civs" === curMode || !(!curMetric || !curMetric.trend || "live" === curMetric.kind || "bar" === curMetric.kind || "board" === curMetric.kind));
+  }
+  function paintPlay() {
+    const state = playing ? "pause" : "play";
+    chipPlay.paint(state), stripPlay && stripPlay.paint(state), paintGroup();
+  }
+  function setPlayIndex(i) {
+    selIndex = i, ui.at = atFor(i), civMemory.turn = {
+      ci: ui.at.pos.ci,
+      t: ui.at.pos.t
+    }, "civs" === curMode ? (turnStrip && turnStrip.setIndex(i), queueCivsRender()) : paintChip();
+  }
+  function startPlay() {
+    return !(playing || !playableNow()) && (endSettle(!1), pinNow = !1, civMemory.pinNow = !1, 
+    playPos = Math.max(null == selIndex ? 0 : selIndex, function() {
+      if ("civs" === curMode || !curMetric || !curMetric.trend) return 0;
+      const i = playXsFor(curMetric.trend).findIndex(x => x !== -1 / 0);
+      return i < 0 ? 0 : Math.min(i, lastPos - 1);
+    }()), playing = !0, playLast = 0, ui.play = {
+      ats: playAts,
+      i: playPos,
+      f: 0
+    }, setPlayIndex(playPos), "metrics" === curMode && curMetric && renderPage(), paintPlay(), 
+    playRaf = requestAnimationFrame(playTick), !0);
+  }
+  function stopPlay(quiet, instant) {
+    if (!playing) return !1;
+    playing = !1;
+    const i0 = ui.play ? ui.play.i : 0, f = ui.play ? ui.play.f : 0;
+    if (ui.play = null, playRaf && (cancelAnimationFrame(playRaf), playRaf = 0), activeChart && function(chart) {
+      const L = chart && chart.$ozqLine;
+      if (L) {
+        chart.$ozqLine = null, chart.data.datasets.forEach((ds, di) => {
+          ds.data = L.full[di];
+        }), chart.options.scales.y.min = L.min, chart.options.scales.y.max = L.max;
+        try {
+          chart.update("none");
+        } catch (e) {}
+      }
+    }(activeChart), turnStrip && (quiet || "civs" !== curMode || null == selIndex ? turnStrip.setIndex(null == selIndex ? lastPos : selIndex) : turnStrip.settle(selIndex)), 
+    playDirty = !0, !quiet && !instant && "metrics" === curMode && activeChart && activeChart.$ozqRace) {
+      const to = i0 >= lastPos ? lastPos : i0;
+      selIndex = to >= lastPos ? null : to, ui.at = atFor(selIndex), civMemory.turn = ui.at ? {
+        ci: ui.at.pos.ci,
+        t: ui.at.pos.t
+      } : null, paintChip(), settle = {
+        chart: activeChart,
+        from: i0 + f,
+        to: to,
+        t0: Date.now()
+      }, settleRaf = requestAnimationFrame(settleTick);
+    } else !quiet && "metrics" === curMode && curMetric && renderPage();
+    return paintPlay(), !0;
+  }
+  let settle = null, settleRaf = 0;
+  function endSettle(render) {
+    settle && (settle = null, settleRaf && (cancelAnimationFrame(settleRaf), settleRaf = 0), 
+    render && "metrics" === curMode && curMetric && renderPage());
+  }
+  function settleTick() {
+    if (settleRaf = 0, !settle) return;
+    if (activeChart !== settle.chart) return void (settle = null);
+    const now = Date.now(), k = Math.min(1, (now - settle.t0) / STRIP_SETTLE_MS), p = settle.from + (settle.to - settle.from) * easeInOut(k), i = k >= 1 ? settle.to : Math.floor(p);
+    raceFrame(settle.chart, i, k >= 1 ? 0 : p - i, now), k >= 1 && !function(R, now) {
+      for (const s of R.slide.values()) if (s.from !== s.to && now - s.t0 < 300) return !0;
+      return !1;
+    }(settle.chart.$ozqRace, now) ? endSettle(!0) : settleRaf = requestAnimationFrame(settleTick);
+  }
+  function togglePlay() {
+    return playing ? stopPlay() : startPlay();
+  }
+  function playTick() {
+    if (playRaf = 0, !playing) return;
+    if (activeRoot !== root) return playing = !1, void (ui.play = null);
+    if (!isTopOverlay(root.id) || !playableNow()) return void stopPlay(!1, !0);
+    const now = Date.now(), race = "metrics" === curMode && "stand" === curView;
+    playLast && (playPos += Math.min(100, now - playLast) / (race ? 350 : 200)), playLast = now;
+    const p = playPos;
+    if (p >= lastPos) return void ("metrics" === curMode && activeChart && activeChart.$ozqRace ? (ui.play.i = lastPos, 
+    ui.play.f = 0, stopPlay()) : setTurn(null));
+    const i = Math.floor(p), f = p - i;
+    i !== selIndex && setPlayIndex(i), ui.play.i = i, ui.play.f = f, "civs" === curMode ? turnStrip && turnStrip.glide(i, f) : activeChart && (activeChart.$ozqRace ? raceFrame(activeChart, i, f, now) : "trend" === curView && activeChart.$ozqScrub && curMetric && curMetric.trend && lineRaceFrame(activeChart, playXsFor(curMetric.trend), i, f)), 
+    playRaf = requestAnimationFrame(playTick);
   }
   let metricsPending = null;
   const renderPage = () => {
-    renderChart(ui, curMetric, curView, curPage), paintChip(), pageBar.textContent = "";
+    playDirty = !1, renderChart(ui, curMetric, curView, curPage), paintChip(), paintPlay(), 
+    pageBar.textContent = "";
     const pages = curMetric && "bar" === curMetric.kind ? barPageCount(curMetric) : 1;
     if (pageBar.style.display = pages > 1 ? "flex" : "none", pages <= 1) return;
     const prev = makeNativeButton(T("LOC_CHRONICLE_PREV"), () => {
@@ -3947,13 +4496,16 @@ function openOverlay(opts) {
       onGroupsChanged: paintCatButtons,
       onRender: paintHint
     }), panel.insertBefore(civsView.el, chipSlot), civsView.el.style.display = "flex", 
-    lastPos >= 1 && (turnStrip = function(timeline, onPick) {
+    lastPos >= 1 && (stripPlay = makePlayButton(() => {
+      togglePlay();
+    }), turnStrip = function(timeline, onPick, tail) {
       const ps = timeline.positions, last = ps.length - 1, span = Math.max(1, timeline.end), pct = x => 100 * x / span + "%", root = civEl("div", "display:none;flex-direction:column;align-items:stretch;flex-shrink:0;width:100%;margin-top:12px"), label = civEl("div", "text-align:center;font-size:0.95rem;color:#FFD98A;height:1.4rem;line-height:1.4rem;margin-bottom:4px");
       root.appendChild(label);
       const row = civEl("div", "display:flex;flex-direction:row;align-items:center;width:100%"), track = civEl("div", "position:relative;flex:1 1 auto;min-width:0;height:28px;cursor:pointer;margin:0 8px 0 8px");
       row.appendChild(track);
       const cap = civEl("div", "flex-shrink:0;padding:5px 12px;font-size:0.8rem;cursor:pointer;border:1px solid #6B5842", T(isHistoricalView() ? "LOC_CHRONICLE_TURN_LATEST" : "LOC_CHRONICLE_TURN_NOW"));
-      cap.className = "font-title uppercase tracking-150", row.appendChild(cap), root.appendChild(row);
+      cap.className = "font-title uppercase tracking-150", row.appendChild(cap), tail && (tail.style.marginLeft = "8px", 
+      row.appendChild(tail)), root.appendChild(row);
       const ageNames = [];
       let prevEndX = 0;
       for (let i = 0; i <= last; i++) {
@@ -3972,10 +4524,13 @@ function openOverlay(opts) {
       for (let i = 0; i < last; i++) ps[i].ageEnd && track.appendChild(civEl("div", "position:absolute;top:-4px;width:3px;height:36px;margin-left:-1px;background:#C9A94E;left:" + pct(ps[i].x)));
       const thumb = civEl("div", "position:absolute;top:-6px;width:10px;height:40px;margin-left:-5px;background:#FFD98A;border:1px solid #110F0B;box-sizing:border-box");
       track.appendChild(thumb);
-      let cur = last;
+      let cur = last, thumbX = ps[last].x, settleRaf = 0;
+      function placeThumb(x) {
+        thumbX = x, thumb.style.left = pct(x);
+      }
       function paint() {
         const p = ps[cur];
-        thumb.style.left = pct(p.x);
+        settleRaf && (cancelAnimationFrame(settleRaf), settleRaf = 0), placeThumb(p.x);
         const now = cur === last;
         label.textContent = T("LOC_CHRONICLE_AGE_TURN", p.ageLabel, p.t), cap.style.background = now ? "#4A3B26" : "transparent", 
         cap.style.color = now ? "#FFD98A" : "#B7A987";
@@ -4021,13 +4576,28 @@ function openOverlay(opts) {
         el: root,
         setIndex(i) {
           cur = Math.max(0, Math.min(last, i)), paint();
+        },
+        glide(i, f) {
+          const a = ps[Math.max(0, Math.min(last, i))], b = ps[Math.min(last, i + 1)];
+          placeThumb(a.x + (b.x - a.x) * f);
+        },
+        settle(i) {
+          cur = Math.max(0, Math.min(last, i));
+          const from = thumbX, to = ps[cur].x;
+          paint(), placeThumb(from);
+          const t0 = Date.now(), step = () => {
+            const k = Math.min(1, (Date.now() - t0) / STRIP_SETTLE_MS);
+            placeThumb(from + (to - from) * easeInOut(k)), settleRaf = k < 1 ? requestAnimationFrame(step) : 0;
+          };
+          settleRaf = requestAnimationFrame(step);
         }
       };
-    }(timeline, i => setTurn(i)), panel.insertBefore(turnStrip.el, chipSlot)), civsView.render()), 
-    turnStrip && (turnStrip.setIndex(null == selIndex ? lastPos : selIndex), turnStrip.el.style.display = "flex"), 
-    setNote(ui, "", null, !0), paintHint(), void paintCatButtons();
+    }(timeline, i => setTurn(i), stripPlay.el), panel.insertBefore(turnStrip.el, chipSlot)), 
+    civsView.render()), turnStrip && (turnStrip.setIndex(null == selIndex ? lastPos : selIndex), 
+    turnStrip.el.style.display = "flex"), setNote(ui, "", null, !0), paintHint(), paintCatButtons(), 
+    void paintPlay();
     if (civsView && (civsView.el.style.display = "none"), turnStrip && (turnStrip.el.style.display = "none"), 
-    paintHint(), paintCatButtons(), metricsPending) {
+    paintHint(), paintCatButtons(), paintPlay(), metricsPending) {
       const p = metricsPending;
       metricsPending = null, selectCategory(p.cat, p.id, p.view);
     } else curInCat.length && selectChart(curInCat, curChartIndex, pickedView);
@@ -4047,6 +4617,10 @@ function openOverlay(opts) {
       if (lastPos < 1) return !1;
       const cur = null == selIndex ? lastPos : selIndex, next = Math.max(0, Math.min(lastPos, cur + d));
       return next !== cur && (setTurn(next), !0);
+    },
+    togglePlay: () => togglePlay(),
+    pausePlay() {
+      stopPlay(!1, !0), endSettle(!0);
     },
     stepCategory: d => !(!catList.length || "civs" === curMode) && (selectCategory((curCatIndex + d + catList.length) % catList.length), 
     !0),

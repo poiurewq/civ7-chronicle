@@ -31,11 +31,13 @@ By-type breakdowns and World settlement leaderboards are current snapshots, so t
 
 ### Leaders mode
 
-Switch the Chronicle header from **Metrics** to **Leaders** to see every leader's value and rank on every stat. Pick a leader in the column on the left for a dashboard of their stats, or turn on **Compare** to put several leaders side by side. Click a leader or stat header in Compare to sort. The category buttons become stat-group filters. Works in live games and in Hall of Fame Game Details, and your setup is kept while the game runs.
+Switch the Chronicle header from **Metrics** to **Leaders** to see every leader's value and rank on every stat. Pick a leader in the column on the left for a dashboard of their stats, or turn on **Compare** to put several leaders side by side. Click a leader or stat header in Compare to sort. Each leader shows the civ they played in the Age of the turn you're viewing. The category buttons become stat-group filters. Works in live games and in Hall of Fame Game Details, and your setup is kept while the game runs.
 
 ### Stats at any turn
 
 Pick any turn Chronicle has logged and the whole overlay shows how every civ stood then: every Trends chart's crosshair, the Standings bars, and the Leaders dashboard and Compare. Set the turn by dragging in a Trends plot, with the timeline under Leaders mode, or with **; '**. The timeline has one band per Age, with a gold notch where each Age ended. A gold chip above the chart buttons shows the selected turn. Click it to return to Now. By-type breakdowns and World snapshot charts always show the current turn.
+
+**Play** the turns with the play button beside the turn chip or at the end of the Leaders timeline, or with **/**. Your game unfolds turn by turn: Trends lines grow, Standings become a bar-chart race, and Leaders follow the timeline. Pause stays on the turn shown. By-type breakdowns and World snapshot charts can't play.
 
 ### Categories
 
@@ -43,7 +45,7 @@ Pick any turn Chronicle has logged and the whole overlay shows how every civ sto
 - **Economy:** net Gold per turn, treasury, Gold per Citizen, Trade Routes, Production, Buildings and Improvements owned, Overbuilds, Wonders, and Great People.
 - **Society:** Population, Food, Happiness, Influence, Urban Districts, urbanization, and Tourism.
 - **Expansion:** Settlements Total, Cities vs Towns, Settlements Lost, and Settlement Cap.
-- **Military:** Units Killed and Lost, Units Owned, kills and losses by unit type, Settlements Conquered / Conquest %, Settlements Razed, and IPs Dispersed.
+- **Military:** Military Power, Units Killed and Lost, Units Owned, kills and losses by unit type, Settlements Conquered / Conquest %, Settlements Razed, and IPs Dispersed.
 - **Victory:** Score and the four victory-path point totals: Cultural, Economic, Military, Scientific.
 - **World:** Buildings, Improvements, and Districts by type, a board of every Wonder each civ owns, Settlement leaderboards, Population Share, Religion Spread, and Religion by Population.
 
@@ -51,6 +53,7 @@ Pick any turn Chronicle has logged and the whole overlay shows how every civ sto
 
 - Every chart includes **all players**, including you. The base game's own charts hide the local player.
 - **Hover** a line point for its exact value at that turn. **Click** a civ in the legend to hide or show its line.
+- **Standings** are horizontal bars, leader names on the left, first place on top.
 - **Hold and drag** in a Trends plot to scrub turns: a vertical crosshair snaps to the nearest logged turn, with dots on each visible series and a multi-civ value panel. The turn stays pinned when you let go and becomes the selected turn for the whole overlay. Click the value panel to clear it, or press **L** to open Leaders at that turn. Hover tooltips stay when you are not scrubbing.
 - Stats the base game leaves empty are filled in: **Civics**, **net Gold per turn**, **Units Killed**, and **Units Lost**. Technologies and Civics **count Masteries**, not just base nodes.
 - **Eliminated civs** drop out of current standings. Their Units Killed, Lost, and trained stay on the Military charts.
@@ -83,11 +86,12 @@ from unmet-civs fog.
 
 **Show data for civs you haven't met**: default off, so unmet-civs fog stays on.
 **Show opponent units outside your vision**: default off, so unit vision fog stays on.
+**Show rivals' military power**: default on. Off, Military Power shows only your own during a game.
+**Fill early turns from the game log**: default off. On, the game's own record fills this Age's
+turns from before Chronicle started, drawn faded. Those turns are approximate.
 **Show Chronicle button on the top button bar**: default on. Turning it off removes the button
 right away, and the hotkey and the other buttons still open Chronicle.
 **Show Chronicle button in the pause menu**: default on. Same: off removes it right away.
-**Fill early turns from the game log**: default off. On, the game's own record fills this Age's
-turns from before Chronicle started, drawn faded. Those turns are approximate.
 Hotkey rebinding is on Chronicle's own Options panel only, not Add-ons.
 
 ### Keyboard navigation
@@ -99,6 +103,7 @@ While Chronicle or Game Details is open:
 - **[ ]:** previous / next chart.
 - **, .:** Trends / Standings, or prev / next page on multi-page bars.
 - **; ':** previous / next logged turn.
+- **/:** play / pause the turns.
 - **H:** open or close Hall of Fame from live Chronicle.
 - **O:** open or close Options.
 - **L:** switch Metrics / Leaders.

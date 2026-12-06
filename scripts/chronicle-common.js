@@ -1295,8 +1295,9 @@ const DEFAULT_HOTKEYS = {
   leadersSelectAll: "KeyA",
   leadersStatGroups: "KeyS",
   turnPrev: "SemiColon",
-  turnNext: "Quote"
-}, HOTKEY_SLOT_KEYS = [ "catPrev", "catNext", "chartPrev", "chartNext", "pagePrev", "pageNext", "openHof", "openOptions", "leadersMode", "leadersCompare", "leadersGrouped", "leadersSelectAll", "leadersStatGroups", "turnPrev", "turnNext" ], ENGINE_WATCHED_ACTIONS = [ "unit-heal", "unit-fortify", "unit-sleep", "unit-alert", "unit-auto-explore", "unit-move", "unit-ranged-attack", "unit-skip-turn", "open-greatworks", "open-techs", "open-civics", "open-traditions", "open-rankings", "open-attributes", "open-civilopedia", "open-advisors", "open-legacies", "open-religion", "open-trade", "open-ozq-chronicle", "quick-save", "quick-load", "toggle-grid-layer", "toggle-yields-layer", "toggle-resources-layer", "toggle-frame-stats", "next-action", "keyboard-enter", "text-to-speech-keyboard" ], ENGINE_NO_SKIP_KEYDOWN = {
+  turnNext: "Quote",
+  playPause: "Slash"
+}, HOTKEY_SLOT_KEYS = [ "catPrev", "catNext", "chartPrev", "chartNext", "pagePrev", "pageNext", "openHof", "openOptions", "leadersMode", "leadersCompare", "leadersGrouped", "leadersSelectAll", "leadersStatGroups", "turnPrev", "turnNext", "playPause" ], ENGINE_WATCHED_ACTIONS = [ "unit-heal", "unit-fortify", "unit-sleep", "unit-alert", "unit-auto-explore", "unit-move", "unit-ranged-attack", "unit-skip-turn", "open-greatworks", "open-techs", "open-civics", "open-traditions", "open-rankings", "open-attributes", "open-civilopedia", "open-advisors", "open-legacies", "open-religion", "open-trade", "open-ozq-chronicle", "quick-save", "quick-load", "toggle-grid-layer", "toggle-yields-layer", "toggle-resources-layer", "toggle-frame-stats", "next-action", "keyboard-enter", "text-to-speech-keyboard" ], ENGINE_NO_SKIP_KEYDOWN = {
   "toggle-grid-layer": !0,
   "toggle-yields-layer": !0,
   "toggle-resources-layer": !0,
@@ -1515,6 +1516,7 @@ const EAT_WORLD_ENGINE_ACTIONS = [ "keyboard-nav-left", "keyboard-nav-right", "k
 const DEFAULT_SETTINGS = {
   fog: !0,
   unitFog: !0,
+  milRivals: !0,
   gameLog: !1,
   dock: !0,
   pauseMenu: !0,

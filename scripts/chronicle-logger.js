@@ -716,8 +716,33 @@ function inc(map, key) {
   key && (map[key] = (map[key] || 0) + 1);
 }
 
+const MIL_BASE = 20, MIL_STEP = 25, _milWeight = new Map;
+
+function unitPowerWeight(typeOrHash) {
+  if (_milWeight.has(typeOrHash)) return _milWeight.get(typeOrHash);
+  let w = 0;
+  try {
+    const def = GameInfo.Units.lookup(typeOrHash);
+    if (def && "CORE_CLASS_MILITARY" === def.CoreClass) {
+      const st = GameInfo.Unit_Stats.lookup(def.UnitType), s = st ? Math.max(st.Combat || 0, st.RangedCombat || 0, st.Bombard || 0) : 0;
+      s > 0 && (w = Math.exp((s - MIL_BASE) / MIL_STEP));
+    }
+  } catch (e) {
+    w = 0;
+  }
+  return _milWeight.set(typeOrHash, w), w;
+}
+
+function unitHealthShare(u) {
+  try {
+    const h = u.Health;
+    if (h && h.maxDamage > 0 && null != h.damage) return Math.max(0, (h.maxDamage - h.damage) / h.maxDamage);
+  } catch (e) {}
+  return 1;
+}
+
 function snapshotLiveStockByType(opts) {
-  const visionPid = opts && null != opts.unitVisionLocalPid ? Number(opts.unitVisionLocalPid) : -1, applyUnitVision = visionPid >= 0;
+  const visionPid = opts && null != opts.unitVisionLocalPid ? Number(opts.unitVisionLocalPid) : -1, power = opts && opts.power || null, applyUnitVision = visionPid >= 0;
   let visEnum = null;
   if (applyUnitVision) try {
     visEnum = "undefined" != typeof RevealedStates ? RevealedStates.VISIBLE : null;
@@ -737,42 +762,49 @@ function snapshotLiveStockByType(opts) {
       const pid = String(p.id), units = out[STOCK_IDS.units][pid] || (out[STOCK_IDS.units][pid] = {}), bld = out[STOCK_IDS.buildings][pid] || (out[STOCK_IDS.buildings][pid] = {}), imp = out[STOCK_IDS.improvements][pid] || (out[STOCK_IDS.improvements][pid] = {}), dist = out[STOCK_IDS.districts][pid] || (out[STOCK_IDS.districts][pid] = {}), won = out[STOCK_IDS.wonders][pid] || (out[STOCK_IDS.wonders][pid] = {});
       try {
         const pu = p.Units, ids = pu && ("function" == typeof pu.getUnitIds ? pu.getUnitIds() : "function" == typeof pu.getUnits ? pu.getUnits() : null);
-        if (ids) for (const uid of ids) try {
-          const u = "undefined" != typeof Units && Units.get ? Units.get(uid) : null;
-          if (!u) continue;
-          if (applyUnitVision && p.id !== visionPid) {
-            try {
-              if (!1 === u.isOnMap) continue;
-            } catch (eOn) {
-              continue;
+        if (ids) {
+          power && (power[pid] = 0);
+          for (const uid of ids) try {
+            const u = "undefined" != typeof Units && Units.get ? Units.get(uid) : null;
+            if (!u) continue;
+            if (power) {
+              const w = unitPowerWeight(u.type);
+              w && (power[pid] += w * unitHealthShare(u));
             }
-            const loc = u.location;
-            if (!loc || null == loc.x || null == loc.y) continue;
-            if (null == visEnum || "undefined" == typeof GameplayMap || "function" != typeof GameplayMap.getRevealedState) continue;
-            let st = null;
-            try {
-              st = GameplayMap.getRevealedState(visionPid, loc.x, loc.y);
-            } catch (eRev) {
-              continue;
-            }
-            if (st !== visEnum) continue;
-          }
-          const un = unitTypeName(u.type);
-          if (un) {
-            inc(units, un);
-            try {
-              let cid = null;
-              if (null != uid && "object" == typeof uid && null != uid.id) cid = uid; else {
-                const owner = null != u.owner ? u.owner : p.id, id = null != u.id && "object" != typeof u.id ? u.id : uid;
-                null != owner && null != id && (cid = {
-                  owner: owner,
-                  id: id
-                });
+            if (applyUnitVision && p.id !== visionPid) {
+              try {
+                if (!1 === u.isOnMap) continue;
+              } catch (eOn) {
+                continue;
               }
-              cid && rememberUnitType(cid, u.type);
-            } catch (e2) {}
-          }
-        } catch (e) {}
+              const loc = u.location;
+              if (!loc || null == loc.x || null == loc.y) continue;
+              if (null == visEnum || "undefined" == typeof GameplayMap || "function" != typeof GameplayMap.getRevealedState) continue;
+              let st = null;
+              try {
+                st = GameplayMap.getRevealedState(visionPid, loc.x, loc.y);
+              } catch (eRev) {
+                continue;
+              }
+              if (st !== visEnum) continue;
+            }
+            const un = unitTypeName(u.type);
+            if (un) {
+              inc(units, un);
+              try {
+                let cid = null;
+                if (null != uid && "object" == typeof uid && null != uid.id) cid = uid; else {
+                  const owner = null != u.owner ? u.owner : p.id, id = null != u.id && "object" != typeof u.id ? u.id : uid;
+                  null != owner && null != id && (cid = {
+                    owner: owner,
+                    id: id
+                  });
+                }
+                cid && rememberUnitType(cid, u.type);
+              } catch (e2) {}
+            }
+          } catch (e) {}
+        }
       } catch (e) {}
       try {
         if (!p.Cities || "function" != typeof p.Cities.getCities) continue;
@@ -1241,7 +1273,9 @@ function captureTurn(reason, force, noSave) {
   try {
     seedUnitTypeCacheFromMap();
   } catch (e) {}
-  const bt = snapshotLiveStockByType();
+  const power = {}, bt = snapshotLiveStockByType({
+    power: power
+  });
   Object.keys(bt).length && (bucket.bt = bt), function(players, bt) {
     if (!players || !bt) return;
     const bRoot = bt[STOCK_IDS.buildings] || {}, iRoot = bt[STOCK_IDS.improvements] || {};
@@ -1249,7 +1283,9 @@ function captureTurn(reason, force, noSave) {
       const sp = String(pid), bn = sumTypeCounts(bRoot[sp] || bRoot[pid]), inn = sumTypeCounts(iRoot[sp] || iRoot[pid]);
       null != bn && (players[pid].bld = bn), null != inn && (players[pid].imp = inn);
     }
-  }(players, bt), lap("stock");
+  }(players, bt);
+  for (const pid in power) players[pid] && (players[pid].mil = round1(power[pid]));
+  lap("stock");
   const turnRow = {
     t: turn,
     p: players
