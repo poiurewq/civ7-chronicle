@@ -1,4 +1,4 @@
-# Chronicle - Stats, Graphs & Hall of Fame
+# 编年史 Chronicle - Stats, Graphs, Map & Hall of Fame
 
 A UI-only quality-of-life mod for **Sid Meier's Civilization VII**. Per-turn graphs and breakdowns for every player, plus a Hall of Fame across campaigns.
 
