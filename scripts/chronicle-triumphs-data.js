@@ -1,4 +1,3 @@
-/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 !function(root) {
   const data = {
     ages: [ "AGE_ANTIQUITY", "AGE_EXPLORATION", "AGE_MODERN" ],

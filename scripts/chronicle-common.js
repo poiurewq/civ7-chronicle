@@ -1,9 +1,6 @@
-/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 import "/ozq-chronicle/scripts/chronicle-i18n.js";
 
 import "/ozq-chronicle/scripts/chronicle-dlc-names-data.js";
-
-import { deflateSync, inflateSync, strToU8, strFromU8 } from "/ozq-chronicle/scripts/fflate-lite.js";
 
 const LOG = "[chronicle-common]";
 
@@ -11,10 +8,6 @@ function err(msg) {
   try {
     console.error(`${LOG} ${msg}`);
   } catch (e) {}
-}
-
-function dbg(log, msg) {
-  false;
 }
 
 function chronicleI18n() {
@@ -132,13 +125,32 @@ function syncFrontInputHandlers() {
   });
 }
 
+const PERF_OBSERVE = {
+  childList: !0,
+  subtree: !0
+};
+
+let perfRunning = !1, perfIdle = !1;
+
+function perfWrap(name, fn) {
+  return fn;
+}
+
+function perfT() {
+  return 0;
+}
+
+function perfLap(name, t) {
+  return 0;
+}
+
+function perfNote(name, bytes) {
+  false;
+}
+
 const overlayOpenSeq = new Map;
 
 let overlayCounter = 0;
-
-function noteOverlayOpened(id) {
-  overlayOpenSeq.set(id, ++overlayCounter);
-}
 
 function isSyntheticReligionLabel(s) {
   if (null == s) return !0;
@@ -191,1092 +203,95 @@ function foldSchema1(row0) {
   }, c;
 }
 
-const TABLE_KEYS = [ "ss" ], MAP_KEYS = [ "kbt", "lbt", "obt" ], SAFE = Math.pow(2, 50);
-
-function isFiniteNum(v) {
-  return "number" == typeof v && isFinite(v);
-}
-
-function packColumn(col) {
-  const d = function(col) {
-    for (let d = 0; d <= 4; d++) {
-      const m = Math.pow(10, d);
-      let ok = !0;
-      for (let i = 0; i < col.length && ok; i++) {
-        const v = col[i];
-        if (null == v) continue;
-        const x = Math.round(v * m);
-        ok = x / m === v && Math.abs(x) < SAFE;
-      }
-      if (ok) return d;
-    }
-    return -1;
-  }(col), m = Math.pow(10, d), items = [];
-  let prev = 0;
-  for (let i = 0; i < col.length; i++) {
-    const v = col[i];
-    if (null == v) {
-      items.push(null);
-      continue;
-    }
-    if (d < 0) {
-      items.push(v);
-      continue;
-    }
-    const x = Math.round(v * m);
-    items.push(x - prev), prev = x;
-  }
-  for (;items.length && null === items[items.length - 1]; ) items.pop();
-  const parts = [];
-  for (let i = 0; i < items.length; ) {
-    const v = items[i];
-    let j = i + 1;
-    for (;j < items.length && items[j] === v; ) j++;
-    j - i > 1 ? parts.push((null === v ? "_" : 0 === v ? "" : String(v)) + "*" + (j - i)) : parts.push(null === v ? "" : String(v)), 
-    i = j;
-  }
-  return d + "|" + parts.join(",");
-}
-
-function unpackColumn(s) {
-  const bar = s.indexOf("|"), d = Number(s.slice(0, bar)), body = s.slice(bar + 1), items = [];
-  if (body.length) for (const it of body.split(",")) {
-    const star = it.indexOf("*");
-    if (star < 0) {
-      items.push("" === it ? null : Number(it));
-      continue;
-    }
-    const h = it.slice(0, star), v = "" === h ? 0 : "_" === h ? null : Number(h);
-    for (let k = Number(it.slice(star + 1)); k > 0; k--) items.push(v);
-  }
-  if (d < 0) return items;
-  const m = Math.pow(10, d);
-  let acc = 0;
-  for (let i = 0; i < items.length; i++) null !== items[i] && (acc += items[i], items[i] = d ? acc / m : acc);
-  return items;
-}
-
-function encodeMap(m) {
-  if (!m || "object" != typeof m || Array.isArray(m)) return m;
-  const k = [], ix = {};
-  for (const pid in m) {
-    const o = m[pid];
-    if (!o || "object" != typeof o || Array.isArray(o)) return m;
-    for (const t in o) {
-      if (!isFiniteNum(o[t])) return m;
-      t in ix || (ix[t] = k.length, k.push(t));
-    }
-  }
-  const p = {};
-  for (const pid in m) {
-    const row = k.map(() => null);
-    for (const t in m[pid]) row[ix[t]] = m[pid][t];
-    for (;row.length && null === row[row.length - 1]; ) row.pop();
-    p[pid] = row;
-  }
-  return {
-    k: k,
-    p: p
-  };
-}
-
-function decodeMap(e) {
-  if (!e || !Array.isArray(e.k) || !e.p || "object" != typeof e.p) return e;
-  const m = {};
-  for (const pid in e.p) {
-    const o = {};
-    e.p[pid].forEach((v, j) => {
-      null !== v && (o[e.k[j]] = v);
-    }), m[pid] = o;
-  }
-  return m;
-}
-
-function encodeBt(bt) {
-  if (!bt || "object" != typeof bt || Array.isArray(bt)) return bt;
-  const out = {};
-  for (const dp in bt) out[dp] = encodeMap(bt[dp]);
-  return out;
-}
-
-function decodeBt(bt) {
-  if (!bt || "object" != typeof bt) return bt;
-  const out = {};
-  for (const dp in bt) out[dp] = decodeMap(bt[dp]);
-  return out;
-}
-
-function encodeTable(a) {
-  if (!Array.isArray(a)) return a;
-  const k = [], ix = {};
-  for (const o of a) {
-    if (!o || "object" != typeof o || Array.isArray(o)) return a;
-    for (const key in o) {
-      const v = o[key];
-      if (null === v || "object" == typeof v || "number" == typeof v && !isFinite(v) || void 0 === v) return a;
-      key in ix || (ix[key] = k.length, k.push(key));
-    }
-  }
-  const r = a.map(o => {
-    const row = k.map(key => key in o ? o[key] : null);
-    for (;row.length && null === row[row.length - 1]; ) row.pop();
-    return row;
-  });
-  return {
-    k: k,
-    r: r
-  };
-}
-
-function decodeTable(e) {
-  return e && Array.isArray(e.k) && Array.isArray(e.r) ? e.r.map(row => {
-    const o = {};
-    return row.forEach((v, j) => {
-      null !== v && (o[e.k[j]] = v);
-    }), o;
-  }) : e;
-}
-
-const AGE_CODEC_KEYS = {
-  n: 1,
-  k: 1,
-  p: 1,
-  np: 1,
-  r: 1,
-  nr: 1,
-  fs: 1,
-  bk: 1,
-  bp: 1
-}, isCount = v => Number.isInteger(v) && v > 0;
-
-function encodeBd(bd) {
-  if (!bd || "object" != typeof bd) return null;
-  const ts = Object.keys(bd).map(Number);
-  if (ts.some(t => !(t >= 0 && Number.isInteger(t)))) return null;
-  ts.sort((x, y) => x - y);
-  const k = [], kix = {}, p = {}, last = {};
-  for (const t of ts) {
-    const d = bd[t];
-    if (!d || "object" != typeof d) return null;
-    for (const field in d) {
-      if (!d[field] || "object" != typeof d[field]) return null;
-      for (const pid in d[field]) {
-        const m = d[field][pid];
-        if (!m || "object" != typeof m) return null;
-        for (const type in m) {
-          if (!isCount(m[type])) return null;
-          type in kix || (kix[type] = k.length, k.push(type));
-          const f = p[field] || (p[field] = {}), key = field + " " + pid, item = t - (last[key] || 0) + "." + kix[type] + (m[type] > 1 ? "*" + m[type] : "");
-          f[pid] = null == f[pid] ? item : f[pid] + "," + item, last[key] = t;
-        }
-      }
-    }
-  }
-  return {
-    bk: k,
-    bp: p
-  };
-}
-
-const isFp = v => "string" == typeof v && /^[0-9a-f]{6}$/.test(v);
-
-function encodeAge(a) {
-  if (!a || "object" != typeof a) return a;
-  const out = {};
-  for (const key in a) if ("turns" !== key) {
-    if (key in AGE_CODEC_KEYS) return a;
-    if ("bd" === key) {
-      const e = encodeBd(a.bd);
-      if (e) {
-        Object.assign(out, e);
-        continue;
-      }
-    }
-    out[key] = "bt" === key ? encodeBt(a[key]) : a[key];
-  }
-  const turns = a.turns;
-  if (!turns || "object" != typeof turns) return Object.assign(out, {
-    turns: turns
-  });
-  const raw = () => Object.assign(out, {
-    turns: turns
-  }), tks = Object.keys(turns), ts = [];
-  for (const tk of tks) {
-    const t = Number(tk), row = turns[tk];
-    if (!(t >= 0 && String(t) === tk && row && "object" == typeof row && row.t === t)) return raw();
-    for (const key in row) if ("t" !== key && "p" !== key && "rel" !== key) return raw();
-    ts.push(t);
-  }
-  ts.sort((x, y) => x - y);
-  const rows = ts.map(t => turns[t]), n = ts.length, k = [], kix = {}, pids = [], rels = [], seenPid = {}, seenRel = {};
-  for (const row of rows) {
-    if (null != row.p) {
-      if ("object" != typeof row.p) return raw();
-      for (const pid in row.p) {
-        const pr = row.p[pid];
-        if (!pr || "object" != typeof pr) return raw();
-        let any = !1;
-        for (const f in pr) {
-          if (!isFiniteNum(pr[f])) return raw();
-          any = !0, f in kix || (kix[f] = k.length, k.push(f));
-        }
-        if (!any) return raw();
-        seenPid[pid] || (seenPid[pid] = 1, pids.push(pid));
-      }
-    }
-    if (null != row.rel) {
-      if ("object" != typeof row.rel) return raw();
-      for (const h in row.rel) {
-        const e = row.rel[h];
-        if (!e || "object" != typeof e) return raw();
-        let any = !1;
-        for (const f in e) {
-          if ("s" !== f && "p" !== f || !isFiniteNum(e[f])) return raw();
-          any = !0;
-        }
-        if (!any) return raw();
-        seenRel[h] || (seenRel[h] = 1, rels.push(h));
-      }
-    }
-  }
-  out.n = packColumn(ts);
-  const tf = a.tf;
-  if (tf && "object" == typeof tf && ts.some(t => isFp(tf[t]))) {
-    out.fs = ts.map(t => isFp(tf[t]) ? tf[t] : "------").join("");
-    const rest = {};
-    for (const tk in tf) (!isFp(tf[tk]) || ts.indexOf(Number(tk)) < 0 || String(Number(tk)) !== tk) && (rest[tk] = tf[tk]);
-    Object.keys(rest).length ? out.tf = rest : delete out.tf;
-  }
-  out.k = k, out.p = {};
-  for (const pid of pids) {
-    const cols = k.map(() => new Array(n).fill(null));
-    rows.forEach((row, i) => {
-      const pr = row.p && row.p[pid];
-      if (pr) for (const f in pr) cols[kix[f]][i] = pr[f];
-    });
-    const enc = [], first = {};
-    for (let j = 0; j < cols.length; j++) {
-      const s = packColumn(cols[j]);
-      s in first && s.length > 3 ? enc.push(first[s]) : (s in first || (first[s] = j), 
-      enc.push(s));
-    }
-    for (;enc.length && "string" == typeof enc[enc.length - 1] && "|" === enc[enc.length - 1].slice(-1); ) enc.pop();
-    out.p[pid] = enc;
-  }
-  if (rows.some(row => null == row.p) && (out.np = packColumn(rows.map(row => null == row.p ? 0 : 1))), 
-  rows.some(row => null != row.rel)) {
-    out.nr = packColumn(rows.map(row => null == row.rel ? 0 : 1)), out.r = {};
-    for (const h of rels) {
-      const s = new Array(n).fill(null), p = new Array(n).fill(null);
-      rows.forEach((row, i) => {
-        const e = row.rel && row.rel[h];
-        e && (null != e.s && (s[i] = e.s), null != e.p && (p[i] = e.p));
-      }), out.r[h] = [ packColumn(s), packColumn(p) ];
-    }
-  }
-  return out;
-}
-
-function decodeAge(e, only) {
-  if (!e || "object" != typeof e) return e;
-  const a = {};
-  for (const key in e) key in AGE_CODEC_KEYS || ("bt" !== key ? (!only || "tf" !== key && "bd" !== key && "sv" !== key) && (a[key] = e[key]) : only || (a.bt = decodeBt(e.bt)));
-  if (!only && Array.isArray(e.bk) && (a.bd = function(k, p) {
-    const bd = {};
-    for (const field in p || {}) for (const pid in p[field]) {
-      let t = 0;
-      for (const item of String(p[field][pid]).split(",")) {
-        const m = /^(\d+)\.(\d+)(?:\*(\d+))?$/.exec(item);
-        if (!m) continue;
-        t += Number(m[1]);
-        const d = bd[t] || (bd[t] = {}), f = d[field] || (d[field] = {});
-        (f[pid] || (f[pid] = {}))[k[Number(m[2])]] = m[3] ? Number(m[3]) : 1;
-      }
-    }
-    return bd;
-  }(e.bk, e.bp)), "string" != typeof e.n) return only ? Object.assign(a, {
-    turns: e.turns
-  }) : a;
-  const ts = unpackColumn(e.n), n = ts.length;
-  if (!only && "string" == typeof e.fs) {
-    const tf = a.tf = Object.assign({}, e.tf);
-    ts.forEach((t, i) => {
-      const f = e.fs.substr(6 * i, 6);
-      "------" !== f && (tf[t] = f);
-    });
-  }
-  const np = e.np ? unpackColumn(e.np) : null, nr = e.nr && !only ? unpackColumn(e.nr) : null, rows = ts.map((t, i) => {
-    const row = {
-      t: t
-    };
-    return np && !np[i] || (row.p = {}), nr && nr[i] && (row.rel = {}), row;
-  }), k = e.k || [];
-  for (const pid in e.p || {}) {
-    if (only && pid !== String(only.pid)) continue;
-    const enc = e.p[pid], cols = [], col = j => void 0 !== cols[j] ? cols[j] : cols[j] = "number" == typeof enc[j] ? col(enc[j]) : unpackColumn(enc[j]), js = [];
-    for (let j = 0; j < enc.length; j++) (!only || only.fields.indexOf(k[j]) >= 0) && js.push(j);
-    for (const j of js) col(j);
-    for (let i = 0; i < n; i++) {
-      let pr = null;
-      for (const j of js) {
-        const v = cols[j][i];
-        null != v && ((pr || (pr = {}))[k[j]] = v);
-      }
-      pr && (rows[i].p[pid] = pr);
-    }
-  }
-  for (const h in (only ? null : e.r) || {}) {
-    const s = unpackColumn(e.r[h][0]), p = unpackColumn(e.r[h][1]);
-    for (let i = 0; i < n; i++) {
-      if (null == s[i] && null == p[i]) continue;
-      const x = {};
-      null != s[i] && (x.s = s[i]), null != p[i] && (x.p = p[i]), rows[i].rel[h] = x;
-    }
-  }
-  return a.turns = {}, rows.forEach(row => {
-    a.turns[row.t] = row;
-  }), a;
-}
-
-function encodeGame(g) {
-  if (!g || "object" != typeof g || null != g.f || !g.ages || "object" != typeof g.ages) return g;
-  const out = {
-    f: 2
-  };
-  for (const key in g) {
-    const v = g[key];
-    if ("ages" === key) {
-      out.ages = {};
-      for (const ak in v) out.ages[ak] = encodeAge(v[ak]);
-    } else TABLE_KEYS.indexOf(key) >= 0 ? out[key] = encodeTable(v) : MAP_KEYS.indexOf(key) >= 0 ? out[key] = encodeMap(v) : out[key] = v;
-  }
-  return out;
-}
-
-function decodeGame(e) {
-  if (e && "object" == typeof e && e.f === PACKED_FORMAT && (e = unpackGame(e)), !e || "object" != typeof e || 2 !== e.f) return e;
-  const g = {};
-  for (const key in e) {
-    const v = e[key];
-    if ("f" !== key) if ("ages" === key) {
-      g.ages = {};
-      for (const ak in v) g.ages[ak] = decodeAge(v[ak]);
-    } else TABLE_KEYS.indexOf(key) >= 0 ? g[key] = decodeTable(v) : MAP_KEYS.indexOf(key) >= 0 ? g[key] = decodeMap(v) : g[key] = v;
-  }
-  return g;
-}
-
-function gameSummaryView(e, pid, fields) {
-  if (e && "object" == typeof e && e.f === PACKED_FORMAT) return packedSummaryView(e, packedHead(e), pid, fields);
-  if (!e || "object" != typeof e || 2 !== e.f) return e;
-  const g = {};
-  for (const key in e) {
-    const v = e[key];
-    if (!("f" === key || TABLE_KEYS.indexOf(key) >= 0 || MAP_KEYS.indexOf(key) >= 0)) if ("ages" === key) {
-      g.ages = {};
-      for (const ak in v) g.ages[ak] = decodeAge(v[ak], {
-        pid: pid,
-        fields: fields
-      });
-    } else g[key] = v;
-  }
-  return g;
-}
-
-const PACKED_FORMAT = 3, PLAIN_KEYS = [ "fp", "created", "updated" ], SUMMARY_FIELDS = [ "score", "set", "uKill" ];
-
-function metaLocalPid(meta) {
-  if (meta && null != meta.local) return meta.local;
-  if (meta && meta.players) {
-    const ids = Object.keys(meta.players);
-    if (ids.length) return Number(ids[0]);
-  }
-  return null;
-}
-
-const B15 = 4096;
-
-const isHeavyKey = key => "ages" === key || TABLE_KEYS.indexOf(key) >= 0 || MAP_KEYS.indexOf(key) >= 0;
-
-function packBlock(obj) {
-  return function(u8) {
-    const n = u8.length, out = new Uint16Array(2 + Math.ceil(8 * n / 15));
-    out[0] = B15 + (n >>> 15), out[1] = B15 + (32767 & n);
-    let o = 2, acc = 0, bits = 0;
-    for (let i = 0; i < n; i++) acc = acc << 8 | u8[i], bits += 8, bits >= 15 && (bits -= 15, 
-    out[o++] = B15 + (acc >>> bits & 32767), acc &= (1 << bits) - 1);
-    bits > 0 && (out[o++] = B15 + (acc << 15 - bits & 32767));
-    let s = "";
-    for (let k = 0; k < o; k += 8192) s += String.fromCharCode.apply(null, out.subarray(k, Math.min(o, k + 8192)));
-    return s;
-  }(deflateSync(strToU8(JSON.stringify(obj))));
-}
-
-function unpackBlock(str) {
-  return JSON.parse(strFromU8(inflateSync(function(s) {
-    const n = s.charCodeAt(0) - B15 << 15 | s.charCodeAt(1) - B15, out = new Uint8Array(n);
-    let o = 0, acc = 0, bits = 0;
-    for (let i = 2; i < s.length && o < n; i++) {
-      for (acc = acc << 15 | s.charCodeAt(i) - B15, bits += 15; bits >= 8 && o < n; ) bits -= 8, 
-      out[o++] = acc >>> bits & 255;
-      acc &= (1 << bits) - 1;
-    }
-    return out;
-  }(str))));
-}
-
-function packGame(g) {
-  if (!g || "object" != typeof g || g.f === PACKED_FORMAT) return g;
-  const e = encodeGame(g);
-  if (!e || 2 !== e.f) return e;
-  const out = {
-    f: PACKED_FORMAT
-  }, heavy = {}, summary = {};
-  for (const key in e) "f" !== key && (isHeavyKey(key) ? heavy[key] = e[key] : PLAIN_KEYS.indexOf(key) >= 0 ? out[key] = e[key] : summary[key] = e[key]);
-  const pid = metaLocalPid(e.meta);
-  if (null != pid) try {
-    const v = gameSummaryView(e, pid, SUMMARY_FIELDS), sa = {};
-    for (const ak in v.ages) sa[ak] = encodeAge(v.ages[ak]);
-    summary.sp = pid, summary.sf = SUMMARY_FIELDS.slice(), summary.sa = sa;
-  } catch (x) {
-    return e;
-  }
-  return out.s = packBlock(summary), out.z = packBlock(heavy), out;
-}
-
-const isSummaryOnly = key => "sp" === key || "sf" === key || "sa" === key;
-
-function packedHead(e) {
-  const out = {};
-  for (const key in e) "f" !== key && "s" !== key && "z" !== key && (out[key] = e[key]);
-  return Object.assign(out, unpackBlock(e.s));
-}
-
-function unpackGame(e) {
-  const head = packedHead(e), out = {
-    f: 2
-  };
-  for (const key in head) isSummaryOnly(key) || (out[key] = head[key]);
-  return Object.assign(out, unpackBlock(e.z));
-}
-
-function posCmp(a, b) {
-  return a.ci - b.ci || a.t - b.t;
-}
-
-function prevRowP(g, ak, t) {
-  const lastP = (b, below) => {
-    let bt = -1, bp = null;
-    for (const tk in b && b.turns || {}) {
-      const n = Number(tk);
-      n < below && n > bt && b.turns[tk].p && (bt = n, bp = b.turns[tk].p);
-    }
-    return bp;
-  }, a = g.ages[ak], here = lastP(a, t);
-  if (here) return here;
-  const ci = a && null != a.ci ? a.ci : -1;
-  let pa = null, pc = -1 / 0;
-  for (const k in g.ages) {
-    const b = g.ages[k], bc = b && null != b.ci ? b.ci : -1;
-    k !== ak && bc < ci && bc > pc && (pa = b, pc = bc);
-  }
-  return pa ? lastP(pa, 1 / 0) : null;
-}
-
-function typedSum(d, field, pid) {
-  let n = 0;
-  const m = field && d && d[field] && d[field][pid];
-  for (const type in m || {}) n += m[type];
-  return n;
-}
-
-function hasGameData(g) {
-  return !!g && "object" == typeof g && !!(g.ages || g.f === PACKED_FORMAT && g.z);
-}
-
-function packedSummaryView(e, head, pid, fields) {
-  if (!head.sa || String(head.sp) !== String(pid) || fields.some(f => head.sf.indexOf(f) < 0)) return gameSummaryView(unpackGame(e), pid, fields);
-  const g = {};
-  for (const key in head) isSummaryOnly(key) || (g[key] = head[key]);
-  g.ages = {};
-  for (const ak in head.sa) g.ages[ak] = decodeAge(head.sa[ak], {
-    pid: pid,
-    fields: fields
-  });
-  return g;
-}
-
-let lastWrite = null, unchangedShared = null, readRowBytes = 0;
-
-function isLastWrite(raw) {
-  const w = lastWrite;
-  return !(!w || "string" != typeof raw || raw.length !== w.len) && (raw.startsWith(w.head) && raw.startsWith(w.past, w.head.length) && raw.startsWith(w.rest, w.head.length + w.past.length));
-}
-
-let writtenSinceOurs = !0;
-
-const writeWatch = function() {
-  if ("undefined" == typeof Game) return null;
-  try {
-    const ls = localStorage, w = {};
-    for (const n of [ "setItem", "removeItem", "clear" ]) {
-      const orig = ls[n];
-      if ("function" != typeof orig) return null;
-      w[n] = function() {
-        return writtenSinceOurs = !0, orig.apply(ls, arguments);
-      }, Object.defineProperty(ls, n, {
-        value: w[n],
-        writable: !0,
-        configurable: !0,
-        enumerable: !1
-      });
-    }
-    return w;
-  } catch (e) {
-    return err(`write watch not installed: ${e}`), null;
-  }
-}();
+let lastWrite = null;
 
 function loadShared() {
-  readRowBytes = 0;
-  const r = function() {
-    let folded = null;
-    const notes = [], fin = shared => ({
-      shared: shared,
-      container: folded || {
-        v: 3,
-        updated: 0,
-        games: {}
-      },
-      notes: notes
-    });
-    unchangedShared = null;
-    const unchanged = note => {
+  let folded = null;
+  const notes = [], fin = shared => ({
+    shared: shared,
+    container: folded || {
+      v: 3,
+      updated: 0,
+      games: {}
+    },
+    notes: notes
+  });
+  for (let hop = 0; hop < 4; hop++) {
+    let raw = null, t = perfT();
+    try {
+      raw = localStorage.getItem("modSettings");
+    } catch (e) {}
+    if (t = perfLap(), 0 === hop && lastWrite && raw === lastWrite.str) {
       const shared = Object.assign({}, lastWrite.shared);
-      return delete shared[SUB_KEY], unchangedShared = shared, notes.push(note), {
+      return delete shared[SUB_KEY], notes.push("steady (unchanged since our last write)"), 
+      {
         shared: shared,
         container: lastWrite.container,
         notes: notes
       };
-    };
-    if (lastWrite && function() {
-      if (!writeWatch || writtenSinceOurs || settingsKeeper()) return !1;
-      try {
-        return localStorage.setItem === writeWatch.setItem && localStorage.removeItem === writeWatch.removeItem && localStorage.clear === writeWatch.clear;
-      } catch (e) {
-        return !1;
-      }
-    }()) return readRowBytes = lastWrite.len, unchanged("steady (nothing written since our last write)");
-    for (let hop = 0; hop < 4; hop++) {
-      let raw = null;
-      try {
-        raw = localStorage.getItem("modSettings");
-      } catch (e) {}
-      if (0 === hop && (readRowBytes = raw ? raw.length : 0), 0 === hop && isLastWrite(raw)) return unchanged("steady (unchanged since our last write)");
-      if (!raw) return notes.push("row0 empty"), fin({});
-      let row0 = null;
-      try {
-        row0 = JSON.parse(raw);
-      } catch (e) {}
-      if (!row0 || "object" != typeof row0) return notes.push("row0 not JSON (foreign)"), 
-      fin({});
-      const sub = row0[SUB_KEY];
-      if (sub && sub.games) {
-        const c = migrateContainer(sub);
-        return 0 !== hop || folded ? notes.push("reached modSettings after fold") : notes.push("steady"), 
-        delete row0[SUB_KEY], folded = folded ? mergeContainers(c, folded) : c, fin(row0);
-      }
-      if (row0.games) {
-        folded = folded ? mergeContainers(migrateContainer(row0), folded) : migrateContainer(row0), 
-        notes.push("folded pre-0.31 container");
-        let removed = !1;
-        for (const k of LEGACY_KEYS) try {
-          localStorage.removeItem(k), removed = !0;
-        } catch (e) {}
-        if (!removed) return fin({});
-        continue;
-      }
-      return row0.ages && !row0.games ? (folded = folded ? mergeContainers(foldSchema1(row0), folded) : foldSchema1(row0), 
-      notes.push("folded <=0.24 store (write-verify will clean)"), fin({})) : (notes.push(0 === hop ? "adopted row0 object" : "adopted object after fold"), 
-      fin(row0));
     }
-    return notes.push("hop limit"), fin({});
-  }();
-  return r.rowBytes = readRowBytes, r;
+    if (!raw) return notes.push("row0 empty"), fin({});
+    let row0 = null;
+    try {
+      row0 = JSON.parse(raw);
+    } catch (e) {}
+    if (perfLap(), !row0 || "object" != typeof row0) return notes.push("row0 not JSON (foreign)"), 
+    fin({});
+    const sub = row0[SUB_KEY];
+    if (sub && sub.games) {
+      const c = migrateContainer(sub);
+      return 0 !== hop || folded ? notes.push("reached modSettings after fold") : notes.push("steady"), 
+      delete row0[SUB_KEY], folded = folded ? mergeContainers(c, folded) : c, fin(row0);
+    }
+    if (row0.games) {
+      folded = folded ? mergeContainers(migrateContainer(row0), folded) : migrateContainer(row0), 
+      notes.push("folded pre-0.31 container");
+      let removed = !1;
+      for (const k of LEGACY_KEYS) try {
+        localStorage.removeItem(k), removed = !0;
+      } catch (e) {}
+      if (!removed) return fin({});
+      continue;
+    }
+    return row0.ages && !row0.games ? (folded = folded ? mergeContainers(foldSchema1(row0), folded) : foldSchema1(row0), 
+    notes.push("folded <=0.24 store (write-verify will clean)"), fin({})) : (notes.push(0 === hop ? "adopted row0 object" : "adopted object after fold"), 
+    fin(row0));
+  }
+  return notes.push("hop limit"), fin({});
 }
 
 function saveShared(shared, c) {
   return writeShared(shared, serialiseShared(shared, c));
 }
 
-let liveGameId = null, pastText = null;
-
-const storedLen = new WeakMap;
-
-function encodeGameJson(g) {
-  return JSON.stringify(encodeGame(g));
-}
-
-function pastGameJson(g) {
-  return g && "object" == typeof g ? JSON.stringify(packGame(g)) : JSON.stringify(g);
-}
-
-function pastGamesText(c) {
-  const ids = [];
-  for (const gid in c.games) gid !== liveGameId && void 0 !== c.games[gid] && ids.push(gid);
-  const old = pastText;
-  if (old && old.list.length === ids.length && ids.every((gid, i) => {
-    const e = old.list[i], g = c.games[gid];
-    return e.gid === gid && e.g === g && e.u === (g && g.updated);
-  })) return old.text;
-  const prev = new Map;
-  if (old) for (const e of old.list) prev.set(e.gid, e);
-  const parts = [], list = [];
-  let at = 0;
-  for (const gid of ids) {
-    const g = c.games[gid], u = g && g.updated, e = prev.get(gid), part = e && e.g === g && e.u === u ? old.text.slice(e.at, e.at + e.len) : JSON.stringify(gid) + ":" + pastGameJson(g);
-    at && at++, list.push({
-      gid: gid,
-      g: g,
-      u: u,
-      at: at,
-      len: part.length
-    }), g && "object" == typeof g && storedLen.set(g, {
-      u: u,
-      len: part.length - JSON.stringify(gid).length - 1
-    }), parts.push(part), at += part.length;
-  }
-  return pastText = {
-    text: parts.join(","),
-    list: list
-  }, pastText.text;
-}
-
-let lastSerial = null;
-
-function serialiseShared(shared, c, liveGid) {
-  if (null != liveGid && (liveGameId = liveGid), lastSerial = null, shared[SUB_KEY] = c, 
-  !c || !c.games || "object" != typeof c.games) return JSON.stringify(shared);
-  const past = pastGamesText(c);
-  let live = "", liveSaved = null;
-  const lg = null != liveGameId ? c.games[liveGameId] : void 0;
-  if (void 0 !== lg && Object.prototype.hasOwnProperty.call(c.games, liveGameId)) {
-    const json = lg && "object" == typeof lg ? encodeGameJson(lg) : JSON.stringify(lg);
-    live = JSON.stringify(liveGameId) + ":" + json, liveSaved = {
-      gid: liveGameId,
-      u: String(lg && lg.updated),
-      text: json
-    };
-  }
-  const mark = "\0ozq-games-" + Date.now() + "-" + Math.random();
-  let frame;
-  shared[SUB_KEY] = Object.assign({}, c, {
-    games: mark
-  });
-  try {
-    frame = JSON.stringify(shared);
-  } finally {
-    shared[SUB_KEY] = c;
-  }
-  const tok = JSON.stringify(mark), at = frame.lastIndexOf(tok), head = frame.slice(0, at) + "{", rest = (past && live ? "," : "") + live + "}" + frame.slice(at + tok.length), str = head + past + rest;
-  return lastSerial = {
-    str: str,
-    head: head,
-    past: past,
-    rest: rest,
-    liveSaved: liveSaved
-  }, str;
-}
-
-function settingsKeeper() {
-  try {
-    const k = localStorage.__settingsKeeper;
-    return k && "object" == typeof k ? k : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function keeperStatus() {
-  const k = settingsKeeper();
-  if (!k || "function" != typeof k.status) return null;
-  try {
-    return k.status() || null;
-  } catch (e) {
-    return null;
-  }
-}
-
-let keeperMismatchLogged = 0, savedLive = null;
-
-function noteLastWrite(p, shared, str) {
-  p && p.str === str && p.liveSaved && (savedLive = p.liveSaved), lastWrite = p && p.str === str ? {
-    len: str.length,
-    head: p.head,
-    past: p.past,
-    rest: p.rest,
-    shared: shared,
-    container: shared[SUB_KEY]
-  } : null, writtenSinceOurs = !lastWrite;
+function serialiseShared(shared, c) {
+  shared[SUB_KEY] = c;
+  return JSON.stringify(shared);
 }
 
 function writeShared(shared, str) {
-  const trusted = shared === unchangedShared, pieces = lastSerial;
-  if (lastSerial = null, unchangedShared = null, lastWrite = null, localStorage.setItem("modSettings", str), 
-  trusted) return noteLastWrite(pieces, shared, str), !0;
+  perfNote(0, str.length), lastWrite = null;
+  let t = 0;
+  localStorage.setItem("modSettings", str), t = 0;
   let back = null;
   try {
     back = localStorage.getItem("modSettings");
   } catch (e) {}
-  if (back === str) return back = null, noteLastWrite(pieces, shared, str), !0;
-  if (settingsKeeper()) {
-    const st = keeperStatus() || {}, ok = !st.foreign;
-    return keeperMismatchLogged++ < 3 && err(`keeper read-back mismatch: wrote ${str.length}, read ${null == back ? "null" : back.length}; keeper v${st.version} foreign=${!!st.foreign} blocked=${!!st.blocked} rowBytes=${st.rowBytes} limitBytes=${st.limitBytes} refused=${JSON.stringify(st.refused || null)} -> ` + (ok ? "taken as written" : "taken as refused")), 
-    ok;
-  }
+  if (back === str) return lastWrite = {
+    str: str,
+    shared: shared,
+    container: shared[SUB_KEY]
+  }, !0;
   try {
     null != back && (shared._ozqRescued = {
       t: Date.now(),
       data: String(back).slice(0, 131072)
     }), localStorage.clear();
-    const str2 = serialiseShared(shared, shared[SUB_KEY]);
+    const str2 = JSON.stringify(shared);
     return localStorage.setItem("modSettings", str2), err("origin reads were blocked by an unknown first-sorting key; cleared as last resort (row-0 bytes kept in modSettings._ozqRescued)"), 
     localStorage.getItem("modSettings") === str2;
   } catch (e) {
     return !1;
-  }
-}
-
-let backupName = 1, backupOff = !1;
-
-function backupFileName(n) {
-  return `chronicle-backup-${n}.sqlite`;
-}
-
-function bkNow() {
-  try {
-    return performance.now();
-  } catch (e) {
-    return Date.now();
-  }
-}
-
-function dbAvailable() {
-  return "undefined" != typeof Database && !!Database && "function" == typeof Database.query;
-}
-
-function backupAvailable() {
-  return !backupOff && dbAvailable();
-}
-
-function bkQuery(sql, ...args) {
-  try {
-    const rows = Database.query("config", sql, ...args);
-    return Array.isArray(rows) ? rows : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function bkFile() {
-  const rows = bkQuery("PRAGMA database_list"), r = rows && rows.find(x => "ozqbk" === x.name);
-  return r ? String(r.file || "") : null;
-}
-
-function bkDetach() {
-  null !== bkFile() && bkQuery("DETACH DATABASE ozqbk");
-}
-
-let fileDir;
-
-const fileDirWaiters = [];
-
-function modUserDataDir(savePath) {
-  const p = String(savePath || "").replace(/\\/g, "/");
-  if (/^[A-Za-z]:/.test(p)) {
-    const m = /^([A-Za-z]:\/Users\/[^/]+)\//i.exec(p);
-    return m ? m[1] + "/AppData/Local/Firaxis Games/Sid Meier's Civilization VII/ModUserData/" : null;
-  }
-  const parts = p.split("/"), i = parts.findIndex(c => "saves" === c.toLowerCase());
-  return i > 0 && p.startsWith("/") ? parts.slice(0, i).join("/") + "/ModUserData/" : null;
-}
-
-function fileDirKnown() {
-  return void 0 !== fileDir;
-}
-
-function writeDir() {
-  return fileDir || "";
-}
-
-function readDirs() {
-  return fileDir ? [ fileDir, "" ] : [ "" ];
-}
-
-function settleFileDir(dir, why) {
-  if (!fileDirKnown()) for (fileDir = dir; fileDirWaiters.length; ) {
-    const fn = fileDirWaiters.shift();
-    try {
-      fn();
-    } catch (e) {
-      err(`files folder waiter threw: ${e && e.message}`);
-    }
-  }
-}
-
-function discoverFileDir(tries, retried) {
-  if (tries = tries || 0, fileDirKnown()) return;
-  let gss = null, eng = null;
-  try {
-    gss = GameStateStorage, eng = engine;
-  } catch (e) {}
-  if (!dbAvailable() || !gss || "function" != typeof gss.querySaveGameList || !eng || "function" != typeof eng.on) return void (tries < 20 ? setTimeout(() => discoverFileDir(tries + 1, retried), 500) : settleFileDir("", dbAvailable()));
-  const en = (o, k, d) => {
-    try {
-      return o && null != o[k] ? o[k] : d;
-    } catch (e) {
-      return d;
-    }
-  };
-  let loc, typ, cat, ct;
-  try {
-    loc = SaveLocations;
-  } catch (e) {
-    loc = null;
-  }
-  try {
-    typ = SaveTypes;
-  } catch (e) {
-    typ = null;
-  }
-  try {
-    cat = SaveLocationCategories;
-  } catch (e) {
-    cat = null;
-  }
-  try {
-    ct = SaveFileTypes;
-  } catch (e) {
-    ct = null;
-  }
-  const params = {
-    Location: en(loc, "LOCAL_STORAGE", 1),
-    Type: en(typ, "SINGLE_PLAYER", 1),
-    LocationOptions: en(cat, "NORMAL", 1) | en(cat, "AUTOSAVE", 2) | en(cat, "QUICKSAVE", 4),
-    ContentType: en(ct, "GAME_STATE", 0)
-  };
-  let id = null, timer = null;
-  const onResults = (queryId, fileList) => {
-    null == id || queryId !== id || fileDirKnown() || done(fileList);
-  }, stop = () => {
-    if (clearTimeout(timer), null != id) try {
-      gss.closeFileListQuery(id);
-    } catch (e) {}
-    id = null;
-    try {
-      eng.off("FileListQueryResults", onResults);
-    } catch (e) {}
-  }, done = fileList => {
-    stop();
-    const withPath = (fileList || []).find(e => e && e.path);
-    if (!withPath) return void settleFileDir("");
-    const dir = modUserDataDir(withPath.path);
-    dir ? !function(dir) {
-      if (!bkAttach(dir + backupFileName(1), "rwc")) return !1;
-      try {
-        return bkQuery("CREATE TABLE IF NOT EXISTS ozqbk.games (gid TEXT PRIMARY KEY, updated TEXT, json TEXT)"), 
-        null !== bkIndex();
-      } finally {
-        bkDetach();
-      }
-    }(dir) ? settleFileDir("") : settleFileDir(dir) : settleFileDir("", withPath.path);
-  };
-  try {
-    eng.on("FileListQueryResults", onResults), id = gss.querySaveGameList(params);
-  } catch (e) {
-    return stop(), void settleFileDir("", e && e.message);
-  }
-  timer = setTimeout(() => {
-    stop(), fileDirKnown() || (retried ? settleFileDir("") : discoverFileDir(tries, !0));
-  }, 5e3);
-}
-
-function bkAttach(n, mode) {
-  bkDetach();
-  return bkQuery("ATTACH DATABASE ? AS ozqbk", function(name, mode) {
-    const p = String(name).replace(/\\/g, "/").replace(/%/g, "%25").replace(/\?/g, "%3f").replace(/#/g, "%23");
-    return `${/^[A-Za-z]:/.test(p) ? "file:///" : p.startsWith("/") ? "file://" : "file:"}${p}?mode=${mode}`;
-  }("number" == typeof n ? writeDir() + backupFileName(n) : n, mode)), null !== bkFile();
-}
-
-function chunks(a) {
-  const out = [];
-  for (let i = 0; i < a.length; i += 50) out.push(a.slice(i, i + 50));
-  return out;
-}
-
-setTimeout(() => discoverFileDir(0), 0);
-
-const marks = (n, m) => new Array(n).fill(m).join(",");
-
-function bkIndex() {
-  const rows = bkQuery("SELECT gid, updated FROM ozqbk.games");
-  if (!rows) return null;
-  const m = new Map;
-  for (const r of rows) m.set(String(r.gid), String(r.updated));
-  return m;
-}
-
-function bkDelete(ids, vac) {
-  for (const part of chunks(ids)) bkQuery(`DELETE FROM ozqbk.games WHERE gid IN (${marks(part.length, "?")})`, ...part);
-  const idx = bkIndex();
-  if (!idx || ids.some(id => idx.has(id))) return !1;
-  const t = bkNow();
-  return bkQuery("VACUUM ozqbk"), vac && (vac.ms += bkNow() - t, vac.n++), !0;
-}
-
-function syncBackupFile(n, entries, drop, vac) {
-  if (!bkAttach(n, "rwc")) return {
-    ok: !1,
-    why: "attach failed"
-  };
-  try {
-    bkQuery("CREATE TABLE IF NOT EXISTS ozqbk.games (gid TEXT PRIMARY KEY, updated TEXT, json TEXT)");
-    const idx = bkIndex();
-    if (!idx) return {
-      ok: !1,
-      why: "no games table"
-    };
-    const put = entries.filter(e => idx.get(e.gid) !== e.u), texts = new Map;
-    for (const part of chunks(put)) {
-      const args = [];
-      for (const e of part) {
-        const t = e.text();
-        texts.set(e.gid, {
-          u: e.u,
-          t: t
-        }), args.push(e.gid, e.u, t);
-      }
-      bkQuery(`INSERT OR REPLACE INTO ozqbk.games (gid, updated, json) VALUES ${marks(part.length, "(?,?,?)")}`, ...args);
-    }
-    for (const part of chunks(Array.from(texts.keys()))) {
-      const rows = bkQuery(`SELECT gid, updated, json FROM ozqbk.games WHERE gid IN (${marks(part.length, "?")})`, ...part) || [];
-      let same = 0;
-      for (const r of rows) {
-        const w = texts.get(String(r.gid));
-        w && String(r.updated) === w.u && r.json === w.t && same++;
-      }
-      if (same !== part.length) return {
-        ok: !1,
-        why: `read-back: ${same}/${part.length} identical`
-      };
-    }
-    const gone = drop.filter(id => idx.has(id));
-    if (gone.length && !bkDelete(gone, vac)) return {
-      ok: !1,
-      why: "delete did not hold"
-    };
-    let chars = 0;
-    for (const w of texts.values()) chars += w.t.length;
-    return {
-      ok: !0,
-      wrote: texts.size,
-      chars: chars,
-      removed: gone.length,
-      file: bkFile()
-    };
-  } finally {
-    bkDetach();
-  }
-}
-
-function filesListing(what, fileName, names) {
-  const out = new Map;
-  for (let k = 0, dirs = readDirs(); k < dirs.length * names; k++) {
-    const file = dirs[Math.floor(k / names)] + fileName(k % names + 1);
-    if (bkAttach(file, "ro")) {
-      0;
-      try {
-        const rows = bkQuery("SELECT gid, updated, length(json) AS len FROM ozqbk.games") || [];
-        for (const r of rows) {
-          const gid = String(r.gid), u = String(r.updated), had = out.get(gid);
-          (!had || Number(u) > Number(had.u)) && out.set(gid, {
-            u: u,
-            file: file,
-            len: Number(r.len) || 0
-          });
-        }
-      } finally {
-        bkDetach();
-      }
-    }
-  }
-  return out.size, Math.round(bkNow() - 0), out;
-}
-
-function backupListing() {
-  return backupAvailable() ? filesListing(0, backupFileName, 20) : null;
-}
-
-function missingFrom(list, c, pendingIds, withDeleted) {
-  const games = c && c.games || {}, del = c && c.del || {}, ign = c && c.bkIgn || {}, pending = new Set(pendingIds || []), out = [];
-  for (const [gid, e] of list) games[gid] || pending.has(gid) || !withDeleted && null != del[gid] || out.push(Object.assign({
-    gid: gid,
-    ignored: !!ign[gid]
-  }, e));
-  return out.sort((a, b) => Number(b.u) - Number(a.u)), out;
-}
-
-function backupMissing(c, pendingIds) {
-  const list = backupListing();
-  return list ? missingFrom(list, c, pendingIds, !1) : null;
-}
-
-function exportFileName(n) {
-  return `chronicle-export-${n}.sqlite`;
-}
-
-function exportAvailable() {
-  return dbAvailable();
-}
-
-function writeExportFile(file, entries) {
-  if (!bkAttach(file, "rwc")) return {
-    ok: !1,
-    why: "attach failed"
-  };
-  try {
-    const t = bkQuery("SELECT count(*) AS n FROM ozqbk.sqlite_master");
-    if (!t || 0 !== Number(t[0] && t[0].n)) return {
-      ok: !1,
-      why: "not empty"
-    };
-    bkQuery("CREATE TABLE ozqbk.games (gid TEXT PRIMARY KEY, updated TEXT, json TEXT)");
-    for (const part of chunks(entries)) {
-      const args = [];
-      for (const e of part) args.push(e.gid, e.u, e.text);
-      bkQuery(`INSERT INTO ozqbk.games (gid, updated, json) VALUES ${marks(part.length, "(?,?,?)")}`, ...args);
-    }
-    const rows = bkQuery("SELECT gid, updated, json FROM ozqbk.games") || [], want = new Map(entries.map(e => [ e.gid, e ]));
-    let same = 0;
-    for (const r of rows) {
-      const w = want.get(String(r.gid));
-      w && String(r.updated) === w.u && r.json === w.text && same++;
-    }
-    if (rows.length !== entries.length || same !== entries.length) return bkQuery("DROP TABLE IF EXISTS ozqbk.games"), 
-    {
-      ok: !1,
-      why: `read-back: ${same}/${entries.length} identical`
-    };
-    let chars = 0;
-    for (const e of entries) chars += e.text.length;
-    return {
-      ok: !0,
-      chars: chars,
-      path: bkFile()
-    };
-  } finally {
-    bkDetach();
   }
 }
 
@@ -1295,9 +310,8 @@ const DEFAULT_HOTKEYS = {
   leadersSelectAll: "KeyA",
   leadersStatGroups: "KeyS",
   turnPrev: "SemiColon",
-  turnNext: "Quote",
-  playPause: "Slash"
-}, HOTKEY_SLOT_KEYS = [ "catPrev", "catNext", "chartPrev", "chartNext", "pagePrev", "pageNext", "openHof", "openOptions", "leadersMode", "leadersCompare", "leadersGrouped", "leadersSelectAll", "leadersStatGroups", "turnPrev", "turnNext", "playPause" ], ENGINE_WATCHED_ACTIONS = [ "unit-heal", "unit-fortify", "unit-sleep", "unit-alert", "unit-auto-explore", "unit-move", "unit-ranged-attack", "unit-skip-turn", "open-greatworks", "open-techs", "open-civics", "open-traditions", "open-rankings", "open-attributes", "open-civilopedia", "open-advisors", "open-legacies", "open-religion", "open-trade", "open-ozq-chronicle", "quick-save", "quick-load", "toggle-grid-layer", "toggle-yields-layer", "toggle-resources-layer", "toggle-frame-stats", "next-action", "keyboard-enter", "text-to-speech-keyboard" ], ENGINE_NO_SKIP_KEYDOWN = {
+  turnNext: "Quote"
+}, HOTKEY_SLOT_KEYS = [ "catPrev", "catNext", "chartPrev", "chartNext", "pagePrev", "pageNext", "openHof", "openOptions", "leadersMode", "leadersCompare", "leadersGrouped", "leadersSelectAll", "leadersStatGroups", "turnPrev", "turnNext" ], ENGINE_WATCHED_ACTIONS = [ "unit-heal", "unit-fortify", "unit-sleep", "unit-alert", "unit-auto-explore", "unit-move", "unit-ranged-attack", "unit-skip-turn", "open-greatworks", "open-techs", "open-civics", "open-traditions", "open-rankings", "open-attributes", "open-civilopedia", "open-advisors", "open-legacies", "open-religion", "open-trade", "open-ozq-chronicle", "quick-save", "quick-load", "toggle-grid-layer", "toggle-yields-layer", "toggle-resources-layer", "toggle-frame-stats", "next-action", "keyboard-enter", "text-to-speech-keyboard" ], ENGINE_NO_SKIP_KEYDOWN = {
   "toggle-grid-layer": !0,
   "toggle-yields-layer": !0,
   "toggle-resources-layer": !0,
@@ -1516,11 +530,7 @@ const EAT_WORLD_ENGINE_ACTIONS = [ "keyboard-nav-left", "keyboard-nav-right", "k
 const DEFAULT_SETTINGS = {
   fog: !0,
   unitFog: !0,
-  milRivals: !0,
-  gameLog: !1,
   dock: !0,
-  pauseMenu: !0,
-  storageWarnings: !0,
   hotkeys: Object.assign({}, DEFAULT_HOTKEYS)
 };
 
@@ -1585,15 +595,11 @@ function formatHotkeyCode(code) {
   return code;
 }
 
-let cachedSettings = null, pendingSettingsObj = null;
-
-function settingsSaved() {
-  pendingSettingsObj && (err("pending settings saved"), pendingSettingsObj = null);
-}
+let cachedSettings = null;
 
 function readSettings() {
   if (!cachedSettings) try {
-    const raw = pendingSettingsObj || (loadShared().container || {}).settings || {}, s = Object.assign({}, DEFAULT_SETTINGS, raw);
+    const {container: container} = loadShared(), raw = container && container.settings || {}, s = Object.assign({}, DEFAULT_SETTINGS, raw);
     s.hotkeys = normalizeHotkeys(raw.hotkeys), cachedSettings = s;
   } catch (e) {
     return Object.assign({}, DEFAULT_SETTINGS, {
@@ -1620,176 +626,6 @@ function uiIconCss(id, context) {
     }
   } catch (e) {}
   return "";
-}
-
-const MB = 1048576;
-
-function storageLimit(keeperLimitBytes) {
-  return keeperLimitBytes > 0 ? keeperLimitBytes : 12582912;
-}
-
-function storageLineBytes(level, keeperLimitBytes) {
-  const limit = storageLimit(keeperLimitBytes);
-  return level >= 3 ? limit : level >= 2 ? limit - .1 * MB : limit - .2 * MB;
-}
-
-function storageClearBytes(level, bytes, keeperLimitBytes) {
-  return Math.max(0, bytes - storageLineBytes(level, keeperLimitBytes) + (level < 3 ? 1 : 0));
-}
-
-function storagePrecise(bytes, keeperLimitBytes) {
-  const limit = storageLimit(keeperLimitBytes);
-  return bytes >= limit - 524288 && bytes <= limit + .3 * MB;
-}
-
-function fmtStoredSize(bytes, precise, up) {
-  if (precise) {
-    return L("LOC_CHRONICLE_HOF_SIZE_MB", ((up ? Math.ceil(bytes / MB * 100 - 1e-9) : Math.round(bytes / MB * 100)) / 100).toFixed(2));
-  }
-  const kb = Math.max(1, up ? Math.ceil(bytes / 1024) : Math.round(bytes / 1024));
-  if (kb < 1024) return L("LOC_CHRONICLE_HOF_SIZE_KB", kb);
-  return L("LOC_CHRONICLE_HOF_SIZE_MB", (up ? Math.ceil(bytes / MB * 10 - 1e-9) / 10 : bytes / MB).toFixed(1));
-}
-
-function storedLine(bytes, keeperLimitBytes) {
-  const p = storagePrecise(bytes, keeperLimitBytes);
-  return keeperLimitBytes > 0 ? L("LOC_CHRONICLE_HOF_STORED_KEEPER", fmtStoredSize(bytes, p), fmtStoredSize(keeperLimitBytes, p)) : L("LOC_CHRONICLE_HOF_STORED", fmtStoredSize(bytes, p));
-}
-
-function deleteNeedText(key, level, bytes, keeperLimitBytes) {
-  const p = storagePrecise(bytes, keeperLimitBytes);
-  return L(key, fmtStoredSize(storageClearBytes(level, bytes, keeperLimitBytes), p, !0));
-}
-
-function keeperLimitLine(keeperLimitBytes, bytes) {
-  return L("LOC_CHRONICLE_STORAGE_KEEPER_LIMIT", fmtStoredSize(keeperLimitBytes, storagePrecise(bytes, keeperLimitBytes)));
-}
-
-function storageWarningLine(level, bytes, keeperLimitBytes) {
-  const why = keeperLimitBytes > 0 ? keeperLimitLine(keeperLimitBytes, bytes) : L("LOC_CHRONICLE_STORAGE_OWN_LIMIT", fmtStoredSize(12582912, storagePrecise(bytes, 0))), clear = deleteNeedText("LOC_CHRONICLE_STORAGE_CLEAR_NEED", 1, bytes, keeperLimitBytes);
-  return why + "[N]" + (level >= 2 ? clear : L("LOC_CHRONICLE_STORAGE_SOFT_SUGGEST") + "[N]" + clear);
-}
-
-let storageDialogKind = null;
-
-function showStorageDialog(title, body, manage, what) {
-  if (storageDialogKind) return;
-  storageDialogKind = title === L("LOC_CHRONICLE_SAVE_REFUSED_TITLE") ? "stopped" : "warning";
-  const manageLabel = L("LOC_CHRONICLE_SAVE_REFUSED_MANAGE");
-  import("/core/ui/dialog-box/manager-dialog-box.js").then(m => {
-    m.DialogBoxManager.createDialog_MultiOption({
-      title: title,
-      body: body,
-      canClose: !0,
-      options: manage ? [ {
-        actions: [ "accept" ],
-        label: manageLabel,
-        callback: openHistoryManage
-      } ] : []
-    }), whenStorageDialogBuilt(manage ? manageLabel : null, what);
-  }).catch(e => {
-    storageDialogKind = null, err(`${what} failed: ${e && e.message}`);
-  });
-}
-
-const STORAGE_DIALOG_ID = "ozq-chronicle-storage-dialog", LIFT_Z = "1000000";
-
-let liftedHost = null;
-
-function isBody(node) {
-  return !!node && "body" === String(node.tagName).toLowerCase();
-}
-
-function inDocument(node) {
-  for (let p = node; p; p = p.parentElement) if (isBody(p)) return !0;
-  return !1;
-}
-
-function restoreDialogHost() {
-  liftedHost && (liftedHost.el.style.zIndex = liftedHost.z, liftedHost.el.style.position = liftedHost.pos, 
-  liftedHost = null);
-}
-
-function whenStorageDialogBuilt(caption, what) {
-  let frames = 0;
-  const tick = () => {
-    let btn = null, dlg = null;
-    try {
-      const all = document.querySelectorAll("screen-dialog-box");
-      if (caption) {
-        for (const b of document.querySelectorAll("screen-dialog-box fxs-button")) b.getAttribute("caption") === caption && (btn = b);
-        for (let p = btn; p; p = p.parentElement) if ("screen-dialog-box" === String(p.tagName).toLowerCase()) {
-          dlg = p;
-          break;
-        }
-      } else all.length && (dlg = all[all.length - 1]);
-    } catch (e) {}
-    if (!dlg) return void (frames++ < 120 ? requestAnimationFrame(tick) : (storageDialogKind = null, 
-    err(`${what}: dialog not found to lift`)));
-    const gone = () => {
-      inDocument(dlg) ? setTimeout(gone, 250) : storageDialogKind = null;
-    };
-    setTimeout(gone, 250);
-    try {
-      dlg.getAttribute("id") || dlg.setAttribute("id", STORAGE_DIALOG_ID), noteOverlayOpened(dlg.getAttribute("id")), 
-      function(dlg, what) {
-        let host = dlg;
-        for (;host.parentElement && !isBody(host.parentElement); ) host = host.parentElement;
-        if (!isBody(host.parentElement)) return void err(`${what}: dialog host not under body; not lifted`);
-        if (liftedHost && liftedHost.el !== host && restoreDialogHost(), !liftedHost) {
-          liftedHost = {
-            el: host,
-            z: host.style.zIndex,
-            pos: host.style.position,
-            dialogs: new Set
-          };
-          let pos = "";
-          try {
-            pos = getComputedStyle(host).position;
-          } catch (e) {}
-          pos && "static" !== pos || (host.style.position = "relative"), host.style.zIndex = LIFT_Z;
-        }
-        const lifted = liftedHost;
-        lifted.dialogs.add(dlg);
-        const watch = () => {
-          liftedHost === lifted && (inDocument(dlg) ? setTimeout(watch, 250) : (lifted.dialogs.delete(dlg), 
-          lifted.dialogs.size || restoreDialogHost()));
-        };
-        setTimeout(watch, 250);
-      }(dlg, what);
-    } catch (e) {
-      err(`${what}: lift threw ${e && e.message}`);
-    }
-    btn && (btn.style.width = "auto", btn.style.minWidth = "26rem", btn.style.paddingLeft = "2.5rem", 
-    btn.style.paddingRight = "2.5rem", btn.style.justifyContent = "center", btn.style.textAlign = "center");
-  };
-  requestAnimationFrame(tick);
-}
-
-function openHistoryManage() {
-  try {
-    const hof = globalThis.ozqChronicleHof;
-    if (hof && "function" == typeof hof.open) return void hof.open({
-      tab: "history",
-      manage: !0
-    });
-    err("open History > Manage: ozqChronicleHof missing");
-  } catch (e) {
-    err(`open History > Manage threw: ${e && e.message}`);
-  }
-}
-
-function openHistoryRestore() {
-  try {
-    const hof = globalThis.ozqChronicleHof;
-    if (hof && "function" == typeof hof.open) return void hof.open({
-      tab: "history",
-      restore: !0
-    });
-    err("open History > Restore: ozqChronicleHof missing");
-  } catch (e) {
-    err(`open History > Restore threw: ${e && e.message}`);
-  }
 }
 
 globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first published copy") : globalThis.ozqChronicleCommon = {
@@ -1886,7 +722,9 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
     };
     tick();
   },
-  noteOverlayOpened: noteOverlayOpened,
+  noteOverlayOpened: function(id) {
+    overlayOpenSeq.set(id, ++overlayCounter);
+  },
   isTopOverlay: function(id) {
     if (!document.getElementById(id)) return !1;
     let topId = null, topSeq = -1;
@@ -1897,12 +735,15 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
   forgetOverlay: function(id) {
     overlayOpenSeq.delete(id);
   },
-  observeBody: function(callback) {
-    const observer = new MutationObserver(callback);
-    return observer.observe(document.body, {
-      childList: !0,
-      subtree: !0
-    }), observer;
+  perfWrap: perfWrap,
+  perfT: perfT,
+  perfLap: perfLap,
+  perfNote: perfNote,
+  perfStart: function() {},
+  observeBody: function(name, callback) {
+    const observer = new MutationObserver(perfWrap(0, callback));
+    return perfRunning && perfIdle || observer.observe(document.body, PERF_OBSERVE), 
+    observer;
   },
   isSyntheticReligionLabel: isSyntheticReligionLabel,
   extractUgcPayload: extractUgcPayload,
@@ -1967,378 +808,6 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
   saveShared: saveShared,
   serialiseShared: serialiseShared,
   writeShared: writeShared,
-  settingsKeeper: settingsKeeper,
-  keeperStatus: keeperStatus,
-  isQuotaError: function(e) {
-    return !!e && ("QuotaExceededError" === e.name || 22 === e.code);
-  },
-  GAME_FORMAT: 2,
-  encodeGame: encodeGame,
-  decodeGame: decodeGame,
-  gameSummaryView: gameSummaryView,
-  storedGameBytes: function(g, gid) {
-    try {
-      if (!g || "object" != typeof g) return 0;
-      if (null != gid && gid === liveGameId) return encodeGameJson(g).length;
-      const hit = storedLen.get(g);
-      if (hit && hit.u === g.updated) return hit.len;
-      const len = pastGameJson(g).length;
-      return storedLen.set(g, {
-        u: g.updated,
-        len: len
-      }), len;
-    } catch (e) {
-      return 0;
-    }
-  },
-  PACKED_FORMAT: PACKED_FORMAT,
-  SUMMARY_FIELDS: SUMMARY_FIELDS,
-  metaLocalPid: metaLocalPid,
-  packGame: packGame,
-  hasGameData: hasGameData,
-  hofSummaryView: function(e) {
-    if (e && "object" == typeof e && e.f === PACKED_FORMAT) {
-      const head = packedHead(e), pid = metaLocalPid(head.meta);
-      return null != pid ? packedSummaryView(e, head, pid, SUMMARY_FIELDS) : decodeGame(e);
-    }
-    const pid = metaLocalPid(e && e.meta);
-    return null != pid ? gameSummaryView(e, pid, SUMMARY_FIELDS) : decodeGame(e);
-  },
-  FORK_SEP: "~",
-  campaignBranchIds: function(c, rootId) {
-    const out = [];
-    if (!c || !c.games) return out;
-    void 0 !== c.games[rootId] && out.push(rootId);
-    const pre = rootId + "~";
-    for (const gid in c.games) 0 === gid.indexOf(pre) && void 0 !== c.games[gid] && out.push(gid);
-    return out;
-  },
-  nextForkId: function(c, rootId) {
-    const pre = rootId + "~";
-    let n = 0;
-    for (const gid in c && c.games || {}) if (0 === gid.indexOf(pre)) {
-      const k = Number(gid.slice(pre.length));
-      k > n && (n = k);
-    }
-    return pre + (n + 1);
-  },
-  posCmp: posCmp,
-  lastRowPos: function(g) {
-    let best = null;
-    for (const ak in g && g.ages || {}) {
-      const a = g.ages[ak];
-      if (!a || !a.turns) continue;
-      const ci = null != a.ci ? a.ci : -1;
-      for (const tk in a.turns) {
-        const pos = {
-          ci: ci,
-          t: Number(tk)
-        };
-        (!best || posCmp(pos, best) > 0) && (best = pos);
-      }
-    }
-    return best;
-  },
-  truncateGameAt: function(g, ci, t) {
-    const out = JSON.parse(JSON.stringify(g)), dropped = [];
-    for (const ak in out.ages || {}) {
-      const a = out.ages[ak], aci = a && null != a.ci ? a.ci : -1;
-      if (aci > ci) {
-        if (a && a.bd) for (const tk in a.bd) dropped.push(a.bd[tk]);
-        delete out.ages[ak];
-      } else if (aci === ci && a) for (const key of [ "turns", "tf", "bd", "sv" ]) for (const tk in a[key] || {}) Number(tk) > t && ("bd" === key && dropped.push(a.bd[tk]), 
-      delete a[key][tk]);
-    }
-    for (const d of dropped) for (const field in d || {}) {
-      const tot = out[field];
-      if (tot) for (const pid in d[field]) {
-        const row = tot[pid];
-        if (row) for (const type in d[field][pid]) {
-          const v = (row[type] || 0) - d[field][pid][type];
-          v > 0 ? row[type] = v : delete row[type];
-        }
-      }
-    }
-    if (out.tri) for (const lt in out.tri) {
-      const e = out.tri[lt], a = e && out.ages && out.ages[e.a];
-      (!a || a.ci === ci && null != e.t && e.t > t) && delete out.tri[lt];
-    }
-    return out.meta && out.meta.result && delete out.meta.result, out;
-  },
-  applySaveCounts: function(g, ak, t, rec, keys, fields) {
-    const a = g && g.ages && g.ages[ak];
-    if (!a || !rec) return;
-    const old = a.bd && a.bd[t] || {}, now = rec.d || {};
-    for (const [d, sign] of [ [ old, -1 ], [ now, 1 ] ]) for (const field in d) {
-      const tot = g[field] || (g[field] = {});
-      for (const pid in d[field]) {
-        const row = tot[pid] || (tot[pid] = {});
-        for (const type in d[field][pid]) {
-          const v = (row[type] || 0) + sign * d[field][pid][type];
-          v > 0 ? row[type] = v : delete row[type];
-        }
-      }
-    }
-    Object.keys(now).length ? (a.bd || (a.bd = {}))[t] = JSON.parse(JSON.stringify(now)) : a.bd && delete a.bd[t];
-    const p = a.turns && a.turns[t] && a.turns[t].p;
-    if (!p) return;
-    const prev = prevRowP(g, ak, t) || {}, n = rec.n || {};
-    for (const pid in p) keys.forEach((k, i) => {
-      const base = prev[pid] && null != prev[pid][k] ? prev[pid][k] : null, add = typedSum(now, fields[i], pid) + (n[pid] && n[pid][i] || 0);
-      null != base || add ? p[pid][k] = (base || 0) + add : delete p[pid][k];
-    });
-  },
-  prevRowP: prevRowP,
-  typedSum: typedSum,
-  storageLevel: function(bytes, keeperLimitBytes) {
-    return bytes > 0 ? keeperLimitBytes > 0 && bytes > storageLineBytes(3, keeperLimitBytes) ? 3 : bytes >= storageLineBytes(2, keeperLimitBytes) ? 2 : bytes >= storageLineBytes(1, keeperLimitBytes) ? 1 : 0 : 0;
-  },
-  showStorageWarning: function(level, bytes, keeperLimitBytes, why) {
-    const name = [ "", "soft", "hard", "over-limit" ][level] || "hard";
-    if (level < 3 && !readSettings().storageWarnings) return;
-    const title = level >= 3 ? "LOC_CHRONICLE_SAVE_REFUSED_TITLE" : level >= 2 ? "LOC_CHRONICLE_STORAGE_HARD_TITLE" : "LOC_CHRONICLE_STORAGE_SOFT_TITLE", line = level >= 3 ? keeperLimitLine(keeperLimitBytes, bytes) + "[N]" + deleteNeedText("LOC_CHRONICLE_HOF_DELETE_NEED", 3, bytes, keeperLimitBytes) : storageWarningLine(level, bytes, keeperLimitBytes);
-    showStorageDialog(L(title), storedLine(bytes, keeperLimitBytes) + "[N][N]" + line, !0, `storage ${name} warning (${why}; ${bytes} B, keeper limit ${keeperLimitBytes || "none"})`);
-  },
-  showStorageDialog: showStorageDialog,
-  storageDialogUp: function() {
-    return storageDialogKind;
-  },
-  storageWarningLine: storageWarningLine,
-  fmtStoredSize: fmtStoredSize,
-  storageLineBytes: storageLineBytes,
-  storageClearBytes: storageClearBytes,
-  storagePrecise: storagePrecise,
-  storedLine: storedLine,
-  deleteNeedText: deleteNeedText,
-  keeperLimitLine: keeperLimitLine,
-  OWN_LIMIT_BYTES: 12582912,
-  storageLimit: storageLimit,
-  lastSavedLive: function() {
-    return savedLive;
-  },
-  syncBackup: function(entries, drop, why) {
-    if (!backupAvailable()) return null;
-    const t0 = bkNow(), vac = {
-      ms: 0,
-      n: 0
-    }, fails = [];
-    let r = null;
-    for (let n = backupName; n <= 20; n++) {
-      try {
-        r = syncBackupFile(n, entries, drop, vac);
-      } catch (e) {
-        r = {
-          ok: !1,
-          why: String(e)
-        };
-      }
-      if (r.ok) {
-        backupName = n;
-        break;
-      }
-      fails.push(`${writeDir()}${backupFileName(n)}: ${r.why}`);
-    }
-    if (!r || !r.ok) return backupOff = !0, err(`backup off for this session (${why}): every name failed; ${fails.slice(0, 3).join("; ")}`), 
-    {
-      ok: !1,
-      gone: []
-    };
-    let gone = drop.slice();
-    if (gone.length) for (const dir of readDirs()) for (let n = 1; n <= 20 && gone.length; n++) if ((dir !== writeDir() || n !== backupName) && bkAttach(dir + backupFileName(n), "rw")) try {
-      const idx = bkIndex(), left = idx ? gone.filter(id => idx.has(id)) : [];
-      left.length && !bkDelete(left, vac) && (gone = gone.filter(id => left.indexOf(id) < 0));
-    } finally {
-      bkDetach();
-    }
-    const line = `backup ${why}: ${writeDir()}${backupFileName(backupName)} wrote ${r.wrote} game(s) (${r.chars} chars), removed ${r.removed}${vac.n ? `, VACUUM ${vac.n}x ${Math.round(vac.ms)}ms` : ""}${fails.length ? `; stepped past ${fails.join("; ")}` : ""} in ${Math.round(bkNow() - t0)}ms`;
-    return fails.length ? err(`${line}${r.wrote ? ` → ${r.file}` : ""}`) : (r.wrote || r.removed || "turn" !== why) && r.wrote && r.file, 
-    {
-      ok: !0,
-      gone: gone,
-      line: line
-    };
-  },
-  backupEntries: function(c, withLive) {
-    const out = [];
-    pastGamesText(c);
-    const pt = pastText;
-    for (const e of pt.list) {
-      if (!e.g || "object" != typeof e.g || !hasGameData(e.g)) continue;
-      const skip = JSON.stringify(e.gid).length + 1;
-      out.push({
-        gid: e.gid,
-        u: String(e.u),
-        text: () => pt.text.slice(e.at + skip, e.at + e.len)
-      });
-    }
-    const live = withLive ? savedLive : null;
-    return live && c.games[live.gid] && out.push({
-      gid: live.gid,
-      u: live.u,
-      text: () => live.text
-    }), out;
-  },
-  backupDropIds: function(c) {
-    if (!c.del || "object" != typeof c.del) return [];
-    for (const id in c.del) c.games[id] && delete c.del[id];
-    const ids = Object.keys(c.del);
-    return ids.length || delete c.del, ids;
-  },
-  backupConfirmed: function(c, gone) {
-    if (!c.del || !gone || !gone.length) return !1;
-    let n = 0;
-    for (const id of gone) null != c.del[id] && (delete c.del[id], n++);
-    return Object.keys(c.del).length || delete c.del, n > 0;
-  },
-  noteGamesDeleted: function(c, ids) {
-    if (!ids || !ids.length) return;
-    const del = c.del && "object" == typeof c.del ? c.del : {}, now = Date.now();
-    for (const id of ids) del[id] = now;
-    c.del = del;
-  },
-  backupListing: backupListing,
-  backupGameText: function(n, gid) {
-    if (!dbAvailable() || !bkAttach(n, "ro")) return null;
-    try {
-      const rows = bkQuery("SELECT json FROM ozqbk.games WHERE gid = ?", String(gid));
-      return rows && rows.length && "string" == typeof rows[0].json ? rows[0].json : null;
-    } finally {
-      bkDetach();
-    }
-  },
-  backupNewestGame: function(gid) {
-    if (!backupAvailable()) return null;
-    let best = null;
-    for (const dir of readDirs()) for (let n = 1; n <= 20; n++) {
-      const file = dir + backupFileName(n);
-      if (bkAttach(file, "ro")) try {
-        const rows = bkQuery("SELECT updated, json FROM ozqbk.games WHERE gid = ?", String(gid)), r = rows && rows[0];
-        r && "string" == typeof r.json && (!best || Number(r.updated) > Number(best.u)) && (best = {
-          text: r.json,
-          file: file,
-          u: String(r.updated)
-        });
-      } finally {
-        bkDetach();
-      }
-    }
-    return best;
-  },
-  backupMissing: backupMissing,
-  restoreOfferCount: function(c, pendingIds) {
-    const later = c && Number(c.bkLater);
-    if (later > 0 && Date.now() - later < 864e5) return 0;
-    const missing = backupMissing(c, pendingIds);
-    return missing ? missing.filter(m => !m.ignored).length : 0;
-  },
-  noteBackupIgnored: function(c, ids) {
-    if (ids && ids.length) {
-      c.bkIgn = c.bkIgn && "object" == typeof c.bkIgn ? c.bkIgn : {};
-      for (const id of ids) c.bkIgn[id] = 1;
-    }
-  },
-  addRestoredGames: function(c, games) {
-    const added = [];
-    for (const gid in games) !c.games[gid] && hasGameData(games[gid]) && (c.games[gid] = games[gid], 
-    added.push(gid), c.bkIgn && delete c.bkIgn[gid]);
-    return c.bkIgn && !Object.keys(c.bkIgn).length && delete c.bkIgn, added;
-  },
-  showRestoreDialog: function(count, what, onLater) {
-    if (storageDialogKind) return !1;
-    storageDialogKind = "restore";
-    const label = L("LOC_CHRONICLE_RESTORE_OPEN");
-    return import("/core/ui/dialog-box/manager-dialog-box.js").then(m => {
-      m.DialogBoxManager.createDialog_MultiOption({
-        title: L("LOC_CHRONICLE_RESTORE_TITLE"),
-        body: 1 === count ? L("LOC_CHRONICLE_RESTORE_BODY_ONE") : L("LOC_CHRONICLE_RESTORE_BODY_N", count),
-        canClose: !0,
-        options: [ {
-          actions: [ "accept" ],
-          label: label,
-          callback: openHistoryRestore
-        }, {
-          actions: [ "cancel", "keyboard-escape" ],
-          label: L("LOC_CHRONICLE_RESTORE_NOT_NOW"),
-          callback: () => {
-            try {
-              onLater && onLater();
-            } catch (e) {
-              err(`${what}: not now threw ${e && e.message}`);
-            }
-          }
-        } ]
-      }), whenStorageDialogBuilt(label, what);
-    }).catch(e => {
-      storageDialogKind = null, err(`${what} failed: ${e && e.message}`);
-    }), !0;
-  },
-  exportAvailable: exportAvailable,
-  exportGames: function(list, start) {
-    if (!exportAvailable() || !list || !list.length) return {
-      ok: !1
-    };
-    if (!fileDirKnown()) return err("export: files folder not chosen yet"), {
-      ok: !1
-    };
-    const dir = writeDir(), t0 = bkNow(), fails = [], entries = list.map(x => ({
-      gid: x.gid,
-      u: String(x.g && x.g.updated),
-      text: pastGameJson(x.g)
-    })), first = Math.min(99, Math.max(1, Math.floor(Number(start)) || 1));
-    for (let i = 0; i < 99; i++) {
-      const n = (first - 1 + i) % 99 + 1, file = dir + exportFileName(n);
-      if (bkAttach(file, "ro")) {
-        bkDetach();
-        continue;
-      }
-      let r;
-      try {
-        r = writeExportFile(file, entries);
-      } catch (e) {
-        r = {
-          ok: !1,
-          why: String(e)
-        };
-      }
-      if (r.ok) {
-        const line = `export: ${entries.length} game(s) (${r.chars} chars) → ${r.path}${fails.length ? `; stepped past ${fails.join("; ")}` : ""} in ${Math.round(bkNow() - t0)}ms`;
-        return fails.length && err(line), {
-          ok: !0,
-          n: n,
-          next: n % 99 + 1,
-          path: r.path,
-          install: !dir,
-          games: entries.length,
-          chars: r.chars
-        };
-      }
-      fails.push(`${file}: ${r.why}`);
-    }
-    return err(`export of ${entries.length} game(s) failed: no name free and writable; ${fails.slice(0, 3).join("; ")}`), 
-    {
-      ok: !1
-    };
-  },
-  restoreCandidates: function(c, pendingIds) {
-    const bk = backupListing(), ex = exportAvailable() ? filesListing(0, exportFileName, 99) : null;
-    if (!bk && !ex) return null;
-    const fromBk = bk ? missingFrom(bk, c, pendingIds, !1) : [], best = new Map;
-    for (const m of fromBk.concat(ex ? missingFrom(ex, c, pendingIds, !0) : [])) {
-      const had = best.get(m.gid);
-      (!had || Number(m.u) > Number(had.u)) && best.set(m.gid, m);
-    }
-    const inBk = new Set(fromBk.map(m => m.gid)), list = Array.from(best.values()).sort((a, b) => Number(b.u) - Number(a.u));
-    for (const m of list) m.bk = inBk.has(m.gid);
-    return {
-      list: list,
-      fresh: list.filter(m => m.bk && !m.ignored).length
-    };
-  },
-  whenFileDir: function(fn) {
-    fileDirKnown() ? fn() : fileDirWaiters.push(fn);
-  },
-  fileDirKnown: fileDirKnown,
-  modUserDataDir: modUserDataDir,
   DEFAULT_SETTINGS: DEFAULT_SETTINGS,
   DEFAULT_HOTKEYS: DEFAULT_HOTKEYS,
   HOTKEY_SLOT_KEYS: HOTKEY_SLOT_KEYS,
@@ -2455,7 +924,7 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
     }, !inputBindedListenerInstalled) {
       inputBindedListenerInstalled = !0;
       try {
-        "undefined" != typeof engine && engine && "function" == typeof engine.on && engine.on("InputActionBinded", () => {
+        "undefined" != typeof engine && engine && "function" == typeof engine.on && engine.on("InputActionBinded", perfWrap(0, () => {
           try {
             null != inputActionBindedTimer && clearTimeout(inputActionBindedTimer), inputActionBindedTimer = setTimeout(() => {
               inputActionBindedTimer = null;
@@ -2468,7 +937,7 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
               refreshEngineKeyMap();
             } catch (e2) {}
           }
-        });
+        }));
       } catch (e) {}
     }
     return engineMap;
@@ -2601,26 +1070,15 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
   },
   readSettings: readSettings,
   writeSettings: function(patch) {
-    let next = null;
     try {
-      const {shared: shared, container: container} = loadShared(), prev = pendingSettingsObj || container.settings || {};
-      next = Object.assign({}, DEFAULT_SETTINGS, prev, patch || {});
-      const prevHk = normalizeHotkeys(prev.hotkeys);
-      if (patch && patch.hotkeys && "object" == typeof patch.hotkeys ? next.hotkeys = normalizeHotkeys(Object.assign({}, prevHk, patch.hotkeys)) : next.hotkeys = prevHk, 
-      container.settings = next, container.updated = Date.now(), !1 === saveShared(shared, container)) throw new Error("write not kept");
-      return settingsSaved(), invalidateHotkeysCache(), cachedSettings = null, readSettings();
+      const {shared: shared, container: container} = loadShared(), prev = container.settings || {}, next = Object.assign({}, DEFAULT_SETTINGS, prev, patch || {}), prevHk = normalizeHotkeys(prev.hotkeys);
+      return patch && patch.hotkeys && "object" == typeof patch.hotkeys ? next.hotkeys = normalizeHotkeys(Object.assign({}, prevHk, patch.hotkeys)) : next.hotkeys = prevHk, 
+      container.settings = next, container.updated = Date.now(), saveShared(shared, container), 
+      invalidateHotkeysCache(), cachedSettings = null, readSettings();
     } catch (e) {
-      return next ? (pendingSettingsObj = next, cachedSettings = null, err("settings write refused, kept pending until a save fits: " + e)) : err("settings write failed: " + e), 
-      invalidateHotkeysCache(), readSettings();
+      return err("settings write failed: " + e), invalidateHotkeysCache(), readSettings();
     }
-  },
-  pendingSettings: function() {
-    return pendingSettingsObj;
-  },
-  settingsSaved: settingsSaved,
-  openHistoryManage: openHistoryManage,
-  DEBUG: false,
-  dbg: dbg
+  }
 };
 
 export { };

@@ -27,17 +27,21 @@ Most charts have a **Trends** line for how the stat moved turn by turn and a **S
 
 A Trends line from Chronicle's log needs **3+ recorded turns**. A game logged from turn 1 shows from turn 2. A Standings bar needs only the current turn, so Standings can appear before Trends on a freshly enabled game.
 
-By-type breakdowns and World settlement leaderboards are current snapshots, so they have a single view. Population Share and the religion charts keep full Trends ⇄ Standings.
+By-type breakdowns are current snapshots with a single view. World settlement leaderboards also have a single view, a bar race through the turns. Population Share and the religion charts keep full Trends ⇄ Standings.
 
 ### Leaders mode
 
-Switch the Chronicle header from **Metrics** to **Leaders** to see every leader's value and rank on every stat. Pick a leader in the column on the left for a dashboard of their stats, or turn on **Compare** to put several leaders side by side. Click a leader or stat header in Compare to sort. Each leader shows the civ they played in the Age of the turn you're viewing. The category buttons become stat-group filters. Works in live games and in Hall of Fame Game Details, and your setup is kept while the game runs.
+Switch the Chronicle header from **Charts** to **Leaders** (key **L**; **C** for Charts) to see every leader's value and rank on every stat. Pick a leader in the column on the left for a dashboard of their stats, or turn on **Compare** to put several leaders side by side. Click a leader or stat header in Compare to sort. Each leader shows the civ they played in the Age of the turn you're viewing. The category buttons become stat-group filters. Works in live games and in Hall of Fame Game Details, and your setup is kept while the game runs.
+
+### Map mode
+
+Switch the header to **Map** (key **M**) to replay the whole map turn by turn: terrain, rivers, every civ's territory and borders, settlements and their names, capitals, wonders and natural wonders, with the game's own icons. Use the buttons or **1–7**: toggle names, events (event texts and disasters) and geography (resources, river and volcano names, Distant Lands); colour the map by owner, by religion, or by the top 10 settlements in a stat; and reveal the map. Event texts mark what happened each turn where it happened: settlements founded, taken or razed, towns becoming cities, capitals moving, wonders built, natural wonders discovered, religions founded, disasters, and each leader's new civ at an Age change. Hover any plot to see what's on it. Unexplored land stays dark until you reveal the map; mid-game, Reveal map is offered only while **Civs you haven't met** is set to Show. Works in live games and in Hall of Fame Game Details for games Chronicle mapped; a game Chronicle started mapping mid-way replays from that turn.
 
 ### Stats at any turn
 
-Pick any turn Chronicle has logged and the whole overlay shows how every civ stood then: every Trends chart's crosshair, the Standings bars, and the Leaders dashboard and Compare. Set the turn by dragging in a Trends plot, with the timeline under Leaders mode, or with **; '**. The timeline has one band per Age, with a gold notch where each Age ended. A gold chip above the chart buttons shows the selected turn. Click it to return to Now. By-type breakdowns and World snapshot charts always show the current turn.
+Pick any turn Chronicle has logged and the whole overlay shows how every civ stood then: every Trends chart's crosshair, the Standings bars, the Leaders dashboard and Compare, and the map. Set the turn by dragging in a Trends plot, with the timeline under Leaders and Map modes, or with **; '**. The timeline has one band per Age, with a gold notch where each Age ended. A gold chip above the chart buttons shows the selected turn. Click it to return to Now. By-type breakdowns and the other World snapshot charts always show the current turn. World settlement leaderboards follow the selected turn.
 
-**Play** the turns with the play button beside the turn chip or at the end of the Leaders timeline, or with **/**. Your game unfolds turn by turn: Trends lines grow, Standings become a bar-chart race, and Leaders follow the timeline. Pause stays on the turn shown. By-type breakdowns and World snapshot charts can't play.
+**Play** the turns with the play button beside the turn chip or at the end of the Leaders timeline, or with **/**. Your game unfolds turn by turn: Trends lines grow, Standings become a bar-chart race, Leaders follow the timeline, and the map spreads with event texts rising over it. Pause stays on the turn shown. A button beside Play cycles three speeds, Slow, Normal and Fast, and **J K** step slower and faster. By-type breakdowns and the other World snapshot charts can't play. World settlement leaderboards play as bar races.
 
 ### Categories
 
@@ -65,11 +69,21 @@ Pick any turn Chronicle has logged and the whole overlay shows how every civ sto
 
 ### Fog of war and settings
 
-**Unmet-civs fog** is the `settings.fog` setting. On a **live mid-game** open, Chronicle can
-hide civs you have not met. No line, bar, legend entry, tooltip, by-type column, or settlement-board row.
-Captions say how many civs are withheld, for example `3 civs not yet met`. Settlement boards
-filter by **plot discovery**, not owner-met. Religions founded by unmet civs are hidden. You
-are always fully visible.
+**Unmet-civs fog** is the **Civs you haven't met** setting. On a **live mid-game** open,
+Chronicle can hide civs you have not met. No line, bar, legend entry, tooltip, by-type column, or
+settlement-board row. Captions say how many civs are withheld, for example `3 civs not yet met`.
+Settlement boards filter by **plot discovery**, not owner-met. Religions founded by unmet civs are
+hidden. You are always fully visible. It has four levels:
+
+- **Show**: no fog.
+- **Anonymous**: unmet civs stay in every chart as Unmet A, Unmet B… in muted colours, with no civ
+  name or portrait. Each keeps its letter and colour for the whole game. Their religions show as
+  Unknown A, Unknown B…, and their settlements as Unknown A1, Unknown A2…. The World charts show
+  every civ's settlements, even ones you have not seen; a met civ's unseen ones are named after
+  its leader (Augustus 1, Augustus 2…).
+- **Hide** (default): unmet civs are left out. Once you meet a civ, it shows at every turn.
+- **Hide until met**: also leaves a civ out of the turns before you met it. This works for
+  meetings Chronicle logged, so a civ met before this version shows as under Hide.
 
 That fog is **off** for end-game results, Hall of Fame, and Game Details. Take *just one more
 turn* and it returns. The per-turn log is never fogged, so post-game review still has the full
@@ -84,7 +98,7 @@ from unmet-civs fog.
 - Main Menu or pause → **Options → Add-ons → Chronicle**
 - An **Options** button in every Chronicle / Hall of Fame / Game Details header
 
-**Show data for civs you haven't met**: default off, so unmet-civs fog stays on.
+**Civs you haven't met**: Show, Anonymous, Hide (default) or Hide until met.
 **Show opponent units outside your vision**: default off, so unit vision fog stays on.
 **Show rivals' military power**: default on. Off, Military Power shows only your own during a game.
 **Fill early turns from the game log**: default off. On, the game's own record fills this Age's
@@ -104,10 +118,12 @@ While Chronicle or Game Details is open:
 - **, .:** Trends / Standings, or prev / next page on multi-page bars.
 - **; ':** previous / next logged turn.
 - **/:** play / pause the turns.
+- **J K:** slower / faster playback.
 - **H:** open or close Hall of Fame from live Chronicle.
 - **O:** open or close Options.
-- **L:** switch Metrics / Leaders.
-- In Leaders mode: **1–7** toggle a stat group, **S** all stat groups, **G** group stats, **C** Dashboard / Compare, **A** all leaders in Compare, **[ ]** previous / next leader on the dashboard.
+- **C / L / M:** switch to Charts / Leaders / Map. Press the same key again to go back to the view you came from.
+- In Leaders mode: **1–7** toggle a stat group, **S** all stat groups, **G** group stats, **V** Dashboard / Compare, **A** all leaders in Compare, **[ ]** previous / next leader on the dashboard.
+- In Map mode: **1–7** pick or toggle a map layer.
 - **Escape:** close the topmost overlay.
 
 Rebind under **Options** in the overlay header. Number keys **1–7** stay fixed. A short footer hint shows the current binds.

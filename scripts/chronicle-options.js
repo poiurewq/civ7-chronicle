@@ -1,7 +1,6 @@
-/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
-const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, makeNativeButton: makeNativeButton, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, readSettings: readSettings, writeSettings: writeStoredSettings, openHistoryManage: openHistoryManage, DEFAULT_HOTKEYS: DEFAULT_HOTKEYS, HOTKEY_SLOT_KEYS: HOTKEY_SLOT_KEYS, isWatchedEngineAction: isWatchedEngineAction, isEatableWorldAction: isEatableWorldAction, engineCodesForAction: engineCodesForAction, nativeActionsForCode: nativeActionsForCode, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, engineLabelsForAction: engineLabelsForAction, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode} = globalThis.ozqChronicleCommon, T = (key, ...args) => L(key, ...args), SETTINGS = [ {
+const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, makeNativeButton: makeNativeButton, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, perfWrap: perfWrap, observeBody: observeBody, readSettings: readSettings, writeSettings: writeSettings, DEFAULT_HOTKEYS: DEFAULT_HOTKEYS, HOTKEY_SLOT_KEYS: HOTKEY_SLOT_KEYS, isWatchedEngineAction: isWatchedEngineAction, isEatableWorldAction: isEatableWorldAction, engineCodesForAction: engineCodesForAction, nativeActionsForCode: nativeActionsForCode, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, engineLabelsForAction: engineLabelsForAction, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode} = globalThis.ozqChronicleCommon, T = (key, ...args) => L(key, ...args), SETTINGS = [ {
   key: "fog",
   invert: !0,
   label: "LOC_CHRONICLE_OPT_SHOW_UNMET",
@@ -12,25 +11,9 @@ const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: 
   label: "LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS",
   description: "LOC_CHRONICLE_OPT_SHOW_HIDDEN_UNITS_DESC"
 }, {
-  key: "milRivals",
-  label: "LOC_CHRONICLE_OPT_SHOW_RIVAL_MIL",
-  description: "LOC_CHRONICLE_OPT_SHOW_RIVAL_MIL_DESC"
-}, {
-  key: "gameLog",
-  label: "LOC_CHRONICLE_OPT_GAMELOG",
-  description: "LOC_CHRONICLE_OPT_GAMELOG_DESC"
-}, {
   key: "dock",
   label: "LOC_CHRONICLE_OPT_DOCK",
   description: "LOC_CHRONICLE_OPT_DOCK_DESC"
-}, {
-  key: "pauseMenu",
-  label: "LOC_CHRONICLE_OPT_PAUSE_MENU",
-  description: "LOC_CHRONICLE_OPT_PAUSE_MENU_DESC"
-}, {
-  key: "storageWarnings",
-  label: "LOC_CHRONICLE_OPT_STORAGE_WARN",
-  description: "LOC_CHRONICLE_OPT_STORAGE_WARN_DESC"
 } ], HOTKEY_ROWS = [ {
   slot: "catPrev",
   label: "LOC_CHRONICLE_OPT_HK_CAT_PREV"
@@ -55,9 +38,6 @@ const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: 
 }, {
   slot: "turnNext",
   label: "LOC_CHRONICLE_OPT_HK_TURN_NEXT"
-}, {
-  slot: "playPause",
-  label: "LOC_CHRONICLE_OPT_HK_PLAY"
 }, {
   slot: "openHof",
   label: "LOC_CHRONICLE_OPT_HK_OPEN_HOF"
@@ -128,10 +108,6 @@ function optionText(key) {
   return T(key);
 }
 
-function writeSettings(patch) {
-  writeStoredSettings(patch), paintStorageBox();
-}
-
 function checkboxValue(setting) {
   const stored = !!readSettings()[setting.key];
   return setting.invert ? !stored : stored;
@@ -143,14 +119,12 @@ function setCheckbox(setting, checked) {
     [setting.key]: stored
   }), "dock" === setting.key) try {
     globalThis.ozqChronicleGraphs.refreshDockButton();
-  } catch (e) {} else if ("pauseMenu" === setting.key) try {
-    globalThis.ozqChronicleGraphs.refreshPauseMenuButton();
   } catch (e) {}
 }
 
-const PANEL_BOX_DIALOG = [ "position:fixed", "left:20%", "top:10%", "width:60%", "height:80%", "box-sizing:border-box", "z-index:999999", "pointer-events:auto", "background:#16130E", "border:2px solid #6B5842", "display:flex", "flex-direction:column", "padding:24px " + PANEL_PAD_X + "px", "overflow:hidden" ].join(";");
+const PANEL_BOX_DIALOG = [ "position:fixed", "left:20%", "top:10%", "width:60%", "height:80%", "box-sizing:border-box", "z-index:999999", "pointer-events:auto", "background:#16130E", "border:2px solid #6B5842", "display:flex", "flex-direction:column", "padding:24px " + PANEL_PAD_X + "px", "overflow-x:hidden", "overflow-y:auto" ].join(";");
 
-let activeRoot = null, storageSlot = null, activeOnClose = null, changedWhileOpen = !1, captureSlot = null, captureButton = null, capturePaintAll = null, captureCancelLatch = !1, captureEngineLatchCode = null;
+let activeRoot = null, activeOnClose = null, changedWhileOpen = !1, captureSlot = null, captureButton = null, capturePaintAll = null, captureCancelLatch = !1, captureEngineLatchCode = null;
 
 function el(tag, style, text) {
   const node = document.createElement(tag);
@@ -255,24 +229,6 @@ function buildHotkeySection() {
   return paintAll(), section;
 }
 
-function paintStorageBox() {
-  if (!storageSlot) return;
-  for (;storageSlot.firstChild; ) storageSlot.removeChild(storageSlot.firstChild);
-  let box = null;
-  try {
-    const hof = globalThis.ozqChronicleHof;
-    box = hof && "function" == typeof hof.storageBox ? hof.storageBox() : null;
-  } catch (e) {
-    console.error(`${LOG} storage box threw: ${e && e.message}`);
-  }
-  if (!box) return;
-  const manage = makeNativeButton(T("LOC_CHRONICLE_SAVE_REFUSED_MANAGE"), () => {
-    closeOptions(), openHistoryManage();
-  }, {});
-  manage.style.alignSelf = "flex-start", manage.style.marginTop = "10px", box.appendChild(manage), 
-  storageSlot.appendChild(box);
-}
-
 function buildRow(setting) {
   const row = el("div", "display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid #3A3227;width:100%;box-sizing:border-box"), textCol = el("div", "display:flex;flex-direction:column;flex:1 1 auto;min-width:0;margin-right:20px");
   textCol.appendChild(el("div", "color:#F0E6D2;font-size:1.05rem", T(setting.label))), 
@@ -293,8 +249,7 @@ function buildRow(setting) {
 function closeOptions() {
   if (!activeRoot) return;
   cancelHotkeyCapture(), captureCancelLatch = !1, captureEngineLatchCode = null, capturePaintAll = null, 
-  forgetOverlay(activeRoot.id), activeRoot.remove(), activeRoot = null, storageSlot = null, 
-  removeFrontInputHandler(optionsInputHandler);
+  forgetOverlay(activeRoot.id), activeRoot.remove(), activeRoot = null, removeFrontInputHandler(optionsInputHandler);
   const onClose = activeOnClose, changed = changedWhileOpen;
   if (activeOnClose = null, changedWhileOpen = !1, "function" == typeof onClose) try {
     onClose({
@@ -353,29 +308,26 @@ try {
       root.appendChild(panel);
       const header = el("div", HEADER_BOX), titleCol = el("div", TITLE_COL_ROW), title = el("div", TITLE_TEXT, T("LOC_CHRONICLE_OPT_TITLE"));
       title.className = "font-title uppercase tracking-150", titleCol.appendChild(title), 
-      titleCol.appendChild(el("div", "color:#8A7F63;font-size:0.75rem;padding-bottom:4px;flex-shrink:0;margin-right:16px", "v0.44.0")), 
+      titleCol.appendChild(el("div", "color:#8A7F63;font-size:0.75rem;padding-bottom:4px;flex-shrink:0;margin-right:16px", "v0.35.1")), 
       header.appendChild(titleCol);
       const actions = el("div", HEADER_ACTIONS), closeBtn = makeNativeButton(T("LOC_GENERIC_CLOSE"), closeOptions, {});
       closeBtn.style.opacity = "0.72";
       const closeLabel = closeBtn.querySelector(".ozq-btn-label");
       closeLabel && (closeLabel.style.color = "#E8E2D0"), actions.appendChild(closeBtn), 
       header.appendChild(actions), panel.appendChild(header);
-      const body = el("div", "flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;width:100%;box-sizing:border-box");
-      panel.appendChild(body), storageSlot = el("div", "width:100%;box-sizing:border-box;flex-shrink:0"), 
-      body.appendChild(storageSlot), paintStorageBox();
-      for (const setting of SETTINGS) body.appendChild(buildRow(setting));
-      body.appendChild(buildHotkeySection()), body.appendChild(el("div", "color:#8A7F63;font-size:0.8rem;margin-top:16px", T("LOC_CHRONICLE_OPT_ALSO_IN_MENU"))), 
+      for (const setting of SETTINGS) panel.appendChild(buildRow(setting));
+      panel.appendChild(buildHotkeySection()), panel.appendChild(el("div", "color:#8A7F63;font-size:0.8rem;margin-top:16px", T("LOC_CHRONICLE_OPT_ALSO_IN_MENU"))), 
       document.body.appendChild(root);
     },
     close: closeOptions,
     read: readSettings,
-    version: "0.44.0"
+    version: "0.35.1"
   };
 } catch (e) {}
 
 scheduleInstall(function() {
   try {
-    document.addEventListener("keydown", onOptionsKeydown, !0);
+    document.addEventListener("keydown", perfWrap("key.options", onOptionsKeydown), !0);
   } catch (e) {}
   Promise.all([ import("/core/ui/options/model-options.js"), import("/core/ui/options/options-helpers.js"), import("/core/ui/options/screen-options.js") ]).then(([modelOptions, helpers]) => {
     const {Options: Options, OptionType: OptionType, CategoryType: CategoryType} = modelOptions, {CategoryData: CategoryData} = helpers;
@@ -405,10 +357,10 @@ scheduleInstall(function() {
     console.error(`${LOG} could not register Add-ons options (${e}) — in-overlay Options still works`);
   }), function() {
     const existing = document.querySelector("screen-options");
-    existing && retitleGroupHeader(existing), observeBody(mutations => {
+    existing && retitleGroupHeader(existing), observeBody("obs.options", mutations => {
       for (const mutation of mutations) for (const added of mutation.addedNodes) added instanceof HTMLElement && (isOptionsScreen(added) || added.firstElementChild && added.querySelector("screen-options")) && retitleGroupHeader(added);
     });
-  }();
+  }(), console.error(`${LOG} loaded.`);
 });
 
 export { };

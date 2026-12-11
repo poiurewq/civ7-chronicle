@@ -1,4 +1,3 @@
-/*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 const LOG = "[ozq-chronicle-kbm]", CHRONICLE_KBM_ACTIONS = [ "open-ozq-chronicle" ];
 
 class OzqChronicleEditorKeyboardMapping {
