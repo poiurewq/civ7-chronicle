@@ -3,7 +3,7 @@ import "/ozq-chronicle/scripts/chronicle-common.js";
 
 import "/ozq-chronicle/scripts/chronicle-map.js";
 
-const LOG = "[chronicle-log]", {isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, cityUrbanDistricts: cityUrbanDistricts, loadShared: loadShared, saveShared: saveShared, serialiseShared: serialiseShared, writeShared: writeShared, decodeGame: decodeGame, forgetEncodedAge: forgetEncodedAge, hasGameData: hasGameData, FORK_SEP: FORK_SEP, campaignBranchIds: campaignBranchIds, nextForkId: nextForkId, posCmp: posCmp, lastRowPos: lastRowPos, truncateGameAt: truncateGameAt, tfAt: tfAt, svAt: svAt, pickPath: pickPath, replayStep: replayStep, settleStep: settleStep, applySaveCounts: applySaveCounts, prevRowP: prevRowP, typedSum: typedSum, entryReadable: entryReadable, repairEntry: repairEntry, settingsKeeper: settingsKeeper, keeperStatus: keeperStatus, isQuotaError: isQuotaError, L: L, storageLevel: storageLevel, showStorageWarning: showStorageWarning, showStorageDialog: showStorageDialog, storageDialogUp: storageDialogUp, pendingSettings: pendingSettings, settingsSaved: settingsSaved, storedLine: storedLine, keeperLimitLine: keeperLimitLine, syncBackup: syncBackup, backupEntries: backupEntries, backupDropIds: backupDropIds, backupTextSteps: backupTextSteps, backupIndexNow: backupIndexNow, runAcross: runAcross, backupConfirmed: backupConfirmed, noteGamesDeleted: noteGamesDeleted, restoreOfferCount: restoreOfferCount, backupNewestGame: backupNewestGame, whenFileDir: whenFileDir, fileDirKnown: fileDirKnown, noteBackupIgnored: noteBackupIgnored, addRestoredGames: addRestoredGames, showRestoreDialog: showRestoreDialog, mapLogGraft: mapLogGraft, mapLogSeal: mapLogSeal, localPlayerId: localPlayerId, DEBUG: DEBUG, dbg: dbg} = globalThis.ozqChronicleCommon, {captureMap: captureMap, pendingFor: pendingFor} = globalThis.ozqChronicleMap, YIELD_METRICS = [ {
+const LOG = "[chronicle-log]", {isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, cityYields: cityYields, cityUrbanDistricts: cityUrbanDistricts, loadShared: loadShared, saveShared: saveShared, serialiseShared: serialiseShared, writeShared: writeShared, decodeGame: decodeGame, forgetEncodedAge: forgetEncodedAge, hasGameData: hasGameData, FORK_SEP: FORK_SEP, campaignBranchIds: campaignBranchIds, nextForkId: nextForkId, posCmp: posCmp, lastRowPos: lastRowPos, truncateGameAt: truncateGameAt, tfAt: tfAt, svAt: svAt, pickPath: pickPath, replayStep: replayStep, settleStep: settleStep, applySaveCounts: applySaveCounts, prevRowP: prevRowP, typedSum: typedSum, entryReadable: entryReadable, repairEntry: repairEntry, settingsKeeper: settingsKeeper, keeperStatus: keeperStatus, isQuotaError: isQuotaError, L: L, storageLevel: storageLevel, showStorageWarning: showStorageWarning, showStorageDialog: showStorageDialog, storageDialogUp: storageDialogUp, pendingSettings: pendingSettings, settingsSaved: settingsSaved, storedLine: storedLine, keeperLimitLine: keeperLimitLine, syncBackup: syncBackup, backupEntries: backupEntries, backupDropIds: backupDropIds, backupTextSteps: backupTextSteps, backupIndexNow: backupIndexNow, runAcross: runAcross, backupConfirmed: backupConfirmed, noteGamesDeleted: noteGamesDeleted, restoreOfferCount: restoreOfferCount, backupNewestGame: backupNewestGame, whenFileDir: whenFileDir, fileDirKnown: fileDirKnown, noteBackupIgnored: noteBackupIgnored, addRestoredGames: addRestoredGames, showRestoreDialog: showRestoreDialog, mapLogGraft: mapLogGraft, mapLogSeal: mapLogSeal, localPlayerId: localPlayerId, DEBUG: DEBUG, dbg: dbg, relPairKey: relPairKey, RELATIONS_LOG: RELATIONS_LOG, SUZERAIN_LOG: SUZERAIN_LOG, turnLogPut: turnLogPut} = globalThis.ozqChronicleCommon, {captureMap: captureMap, pendingFor: pendingFor} = globalThis.ozqChronicleMap, YIELD_METRICS = [ {
   k: "hap",
   yield: "YIELD_HAPPINESS"
 }, {
@@ -1432,6 +1432,28 @@ function captureTurn(reason, force, noSave) {
   } catch (e) {}
   lap("met");
   try {
+    !function(bucket, turn) {
+      const majors = [], dp = {}, sz = {};
+      for (const p of Players.getAlive()) if (p && p.isMajor && p.id < 36 && majors.push(p), 
+      p && p.isMinor && p.Influence) {
+        const s = p.Influence.getSuzerain();
+        null != s && s >= 0 && (sz[p.id] = s);
+      }
+      for (const p of majors) {
+        const d = p.Diplomacy;
+        if (d) for (const q of majors) {
+          if (q.id <= p.id) continue;
+          const s = d.isAtWarWith(q.id) ? "w" : d.hasAllied(q.id) ? "a" : relBand(d.getRelationshipEnum(q.id));
+          "n" !== s && (dp[relPairKey(p.id, q.id)] = s);
+        }
+      }
+      bucket.dp = turnLogPut(bucket.dp, turn, dp, RELATIONS_LOG), bucket.sz = turnLogPut(bucket.sz, turn, sz, SUZERAIN_LOG);
+    }(bucket, turn);
+  } catch (e) {
+    relationsFailed || (relationsFailed = !0, err(`relations read threw: ${e && e.message} (logged once per session)`));
+  }
+  lap("relations");
+  try {
     recordOutcome("capture", !0);
   } catch (e) {}
   if (lap("outcome"), noSave ? storeDirty = !0 : (saveContainer(container, guid), 
@@ -1444,6 +1466,20 @@ function captureTurn(reason, force, noSave) {
     totalMs: totalMs,
     phases: phases
   };
+}
+
+let relBands = null, relationsFailed = !1;
+
+function relBand(v) {
+  if (!relBands) {
+    relBands = {};
+    const E = "undefined" != typeof DiplomacyPlayerRelationships ? DiplomacyPlayerRelationships : {};
+    for (const [name, c] of [ [ "HOSTILE", "h" ], [ "UNFRIENDLY", "u" ], [ "FRIENDLY", "f" ], [ "HELPFUL", "p" ] ]) {
+      const x = E["PLAYER_RELATIONSHIP_" + name];
+      null != x && (relBands[x] = c);
+    }
+  }
+  return relBands[v] || "n";
 }
 
 const MAP_READS = [ "load", "TurnEnd", "open", "results-screen" ];
@@ -1697,7 +1733,7 @@ function rebaseDraft(src) {
       label: a.label,
       turns: {}
     });
-    for (const key of [ "turns", "tf", "bd", "sv" ]) for (const tk in a[key] || {}) {
+    for (const key of [ "turns", "tf", "bd", "sv", "dp", "sz" ]) for (const tk in a[key] || {}) {
       if (ci === ci0 && Number(tk) < t0) continue;
       if (ci === ci0 && Number(tk) === t0) {
         if ("sv" !== key) continue;

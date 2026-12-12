@@ -1555,7 +1555,7 @@ try {
     open: openHof,
     close: closeHof,
     storageBox: optionsStorageBox,
-    version: "0.51.1"
+    version: "0.53.0"
   };
 } catch (e) {
   try {
@@ -1563,7 +1563,7 @@ try {
       open: openHof,
       close: closeHof,
       storageBox: optionsStorageBox,
-      version: "0.51.1"
+      version: "0.53.0"
     };
   } catch (e2) {}
 }
@@ -1656,7 +1656,7 @@ scheduleInstall(function() {
       for (const m of mutations) for (const n of m.addedNodes) inspectNode(n);
     });
   } catch (e) {}
-  console.error(`[ozq-chronicle] loaded v0.51.1 (${IS_GAME ? "game" : "shell"})`);
+  console.error(`[ozq-chronicle] loaded v0.53.0 (${IS_GAME ? "game" : "shell"})`);
 });
 
 export { };

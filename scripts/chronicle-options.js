@@ -77,6 +77,9 @@ const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: 
   slot: "leadersMode",
   label: "LOC_CHRONICLE_OPT_HK_LEADERS_MODE"
 }, {
+  slot: "relationsMode",
+  label: "LOC_CHRONICLE_OPT_HK_RELATIONS_MODE"
+}, {
   slot: "mapMode",
   label: "LOC_CHRONICLE_OPT_HK_MAP_MODE"
 }, {
@@ -100,6 +103,7 @@ const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: 
   Digit5: !0,
   Digit6: !0,
   Digit7: !0,
+  Digit8: !0,
   NumPad1: !0,
   NumPad2: !0,
   NumPad3: !0,
@@ -107,13 +111,15 @@ const LOG = "[chronicle-options]", {L: L, PANEL_PAD_X: PANEL_PAD_X, HEADER_BOX: 
   NumPad5: !0,
   NumPad6: !0,
   NumPad7: !0,
+  NumPad8: !0,
   Numpad1: !0,
   Numpad2: !0,
   Numpad3: !0,
   Numpad4: !0,
   Numpad5: !0,
   Numpad6: !0,
-  Numpad7: !0
+  Numpad7: !0,
+  Numpad8: !0
 };
 
 const GROUP_ID = "ozq_chronicle", GROUP_SELECTOR = `[data-group="${GROUP_ID}"]`;
@@ -393,7 +399,7 @@ try {
       root.appendChild(panel);
       const header = el("div", HEADER_BOX), titleCol = el("div", TITLE_COL_ROW), title = el("div", TITLE_TEXT, T("LOC_CHRONICLE_OPT_TITLE"));
       title.className = "font-title uppercase tracking-150", titleCol.appendChild(title), 
-      titleCol.appendChild(el("div", "color:#8A7F63;font-size:0.75rem;padding-bottom:4px;flex-shrink:0;margin-right:16px", "v0.51.1")), 
+      titleCol.appendChild(el("div", "color:#8A7F63;font-size:0.75rem;padding-bottom:4px;flex-shrink:0;margin-right:16px", "v0.53.0")), 
       header.appendChild(titleCol);
       const actions = el("div", HEADER_ACTIONS), closeBtn = makeNativeButton(T("LOC_GENERIC_CLOSE"), closeOptions, {});
       closeBtn.style.opacity = "0.72";
@@ -409,7 +415,7 @@ try {
     },
     close: closeOptions,
     read: readSettings,
-    version: "0.51.1"
+    version: "0.53.0"
   };
 } catch (e) {}
 

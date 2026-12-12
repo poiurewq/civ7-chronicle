@@ -33,15 +33,19 @@ By-type breakdowns are current snapshots with a single view. World settlement le
 
 Switch the Chronicle header from **Charts** to **Leaders** (key **L**; **C** for Charts) to see every leader's value and rank on every stat. Pick a leader in the column on the left for a dashboard of their stats, or turn on **Compare** to put several leaders side by side. Click a leader or stat header in Compare to sort. Each leader shows the civ they played in the Age of the turn you're viewing. The category buttons become stat-group filters. Works in live games and in Hall of Fame Game Details, and your setup is kept while the game runs.
 
+### Relations mode
+
+Switch the header to **Relations** (key **R**) to see how the leaders stood with each other at any turn: a ring of leaders, with a line for each pair at war, allied, or friendly or hostile to some degree. Click a leader to light their lines and open one band per rival across the whole timeline, colored by their standing turn by turn. Scrub or play the timeline to watch it change. **Civs you haven't met** applies here too. Works in live games and in Hall of Fame Game Details. Chronicle records relations from version 0.53.0 on, and earlier turns show a note instead.
+
 ### Map mode
 
-Switch the header to **Map** (key **M**) to replay the whole map turn by turn: terrain, rivers, every civ's territory and borders, settlements and their names, capitals, wonders and natural wonders, with the game's own icons. Use the buttons or **1–7**: toggle names, events (event texts and disasters) and geography (resources, river and volcano names, Distant Lands); colour the map by owner, by religion, or by the top 10 settlements in a stat; and reveal the map. Event texts mark what happened each turn where it happened: settlements founded, taken or razed, towns becoming cities, capitals moving, wonders built, natural wonders discovered, religions founded, disasters, and each leader's new civ at an Age change. Hover any plot to see what's on it. Unexplored land stays dark until you reveal the map; mid-game, Reveal map is offered only while **Civs you haven't met** is set to Show. Works in live games and in Hall of Fame Game Details for games Chronicle mapped; a game Chronicle started mapping mid-way replays from that turn.
+Switch the header to **Map** (key **M**) to replay the whole map turn by turn: terrain, rivers, every civ's territory and borders, settlements and their names, capitals, wonders and natural wonders, with the game's own icons. Use the buttons or **1–8**: toggle names, events (event texts and disasters) and geography (resources, river and volcano names, Distant Lands); color the map by owner, by religion, by the top 10 settlements in a stat, or by relations; and reveal the map. Under owner colors, a city-state with a suzerain takes a lighter shade of its suzerain's color. Under relations, each rival's territory takes the color of its standing with one leader, the one picked in Relations mode or else you. Click a territory to follow its leader. Event texts mark what happened each turn where it happened: settlements founded, taken or razed, towns becoming cities, capitals moving, wonders built, natural wonders discovered, religions founded, disasters, and each leader's new civ at an Age change. Hover any plot to see what's on it. Unexplored land stays dark until you reveal the map; mid-game, Reveal map is offered only while **Civs you haven't met** is set to Show. Works in live games and in Hall of Fame Game Details for games Chronicle mapped; a game Chronicle started mapping mid-way replays from that turn.
 
 ### Stats at any turn
 
-Pick any turn Chronicle has logged and the whole overlay shows how every civ stood then: every Trends chart's crosshair, the Standings bars, the Leaders dashboard and Compare, and the map. Set the turn by dragging in a Trends plot, with the timeline under Leaders and Map modes, or with **; '**. The timeline has one band per Age, with a gold notch where each Age ended. A gold chip above the chart buttons shows the selected turn. Click it to return to Now. By-type breakdowns and the other World snapshot charts always show the current turn. World settlement leaderboards follow the selected turn.
+Pick any turn Chronicle has logged and the whole overlay shows how every civ stood then: every Trends chart's crosshair, the Standings bars, the Leaders dashboard and Compare, and the map. Set the turn by dragging in a Trends plot, with the timeline under Leaders, Relations and Map modes, or with **; '**. The timeline has one band per Age, with a gold notch where each Age ended. A gold chip above the chart buttons shows the selected turn. Click it to return to Now. By-type breakdowns and the other World snapshot charts always show the current turn. World settlement leaderboards follow the selected turn.
 
-**Play** the turns with the play button beside the turn chip or at the end of the Leaders timeline, or with **/**. Your game unfolds turn by turn: Trends lines grow, Standings become a bar-chart race, Leaders follow the timeline, and the map spreads with event texts rising over it. Pause stays on the turn shown. A button beside Play cycles three speeds, Slow, Normal and Fast, and **J K** step slower and faster. By-type breakdowns and the other World snapshot charts can't play. World settlement leaderboards play as bar races.
+**Play** the turns with the play button beside the turn chip or at the end of the timeline, or with **/**. Your game unfolds turn by turn: Trends lines grow, Standings become a bar-chart race, Leaders follow the timeline, and the map spreads with event texts rising over it. Pause stays on the turn shown. A button beside Play cycles three speeds, Slow, Normal and Fast, and **J K** step slower and faster. By-type breakdowns and the other World snapshot charts can't play. World settlement leaderboards play as bar races.
 
 ### Categories
 
@@ -76,8 +80,8 @@ Settlement boards filter by **plot discovery**, not owner-met. Religions founded
 hidden. You are always fully visible. It has four levels:
 
 - **Show**: no fog.
-- **Anonymous**: unmet civs stay in every chart as Unmet A, Unmet B… in muted colours, with no civ
-  name or portrait. Each keeps its letter and colour for the whole game. Their religions show as
+- **Anonymous**: unmet civs stay in every chart as Unmet A, Unmet B… in muted colors, with no civ
+  name or portrait. Each keeps its letter and color for the whole game. Their religions show as
   Unknown A, Unknown B…, and their settlements as Unknown A1, Unknown A2…. The World charts show
   every civ's settlements, even ones you have not seen; a met civ's unseen ones are named after
   its leader (Augustus 1, Augustus 2…).
@@ -121,12 +125,12 @@ While Chronicle or Game Details is open:
 - **J K:** slower / faster playback.
 - **H:** open or close Hall of Fame from live Chronicle.
 - **O:** open or close Options.
-- **C / L / M:** switch to Charts / Leaders / Map. Press the same key again to go back to the view you came from.
+- **C / L / R / M:** switch to Charts / Leaders / Relations / Map. Press the same key again to go back to the view you came from.
 - In Leaders mode: **1–7** toggle a stat group, **S** all stat groups, **G** group stats, **V** Dashboard / Compare, **A** all leaders in Compare, **[ ]** previous / next leader on the dashboard.
-- In Map mode: **1–7** pick or toggle a map layer.
+- In Map mode: **1–8** pick or toggle a map layer.
 - **Escape:** close the topmost overlay.
 
-Rebind under **Options** in the overlay header. Number keys **1–7** stay fixed. A short footer hint shows the current binds.
+Rebind under **Options** in the overlay header. Number keys **1–8** stay fixed. A short footer hint shows the current binds.
 
 These keys belong to Chronicle while it is open. Opened mid-game without pausing, Chronicle stops map lens, layer, and panel hotkeys from acting on the world underneath, including bindings other mods add.
 

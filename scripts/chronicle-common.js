@@ -380,6 +380,50 @@ function encodeBd(bd) {
   };
 }
 
+const TURN_LOG_KEYS = {
+  dp: 1,
+  sz: 1
+}, RELATIONS_LOG = {
+  apply(state, entry) {
+    for (let i = 0; i + 2 < entry.length; i += 3) {
+      const k = entry.substr(i, 2), s = entry[i + 2];
+      "n" === s ? delete state[k] : state[k] = s;
+    }
+  },
+  diff: (prev, now) => Object.keys(Object.assign({}, prev, now)).sort().filter(k => (now[k] || "n") !== (prev[k] || "n")).map(k => k + (now[k] || "n")).join("")
+}, SUZERAIN_LOG = {
+  apply(state, entry) {
+    for (const part of entry.split(",")) {
+      if (!part) continue;
+      const [c, s] = part.split(".");
+      s ? state[parseInt(c, 36)] = parseInt(s, 36) : delete state[parseInt(c, 36)];
+    }
+  },
+  diff: (prev, now) => Object.keys(Object.assign({}, prev, now)).map(Number).sort((x, y) => x - y).filter(k => now[k] !== prev[k]).map(k => b36(k) + "." + (null != now[k] ? b36(now[k]) : "")).join(",")
+};
+
+function turnLogState(log, upto, kind) {
+  const state = {}, ts = Object.keys(log || {}).map(Number).filter(t => t <= upto).sort((x, y) => x - y);
+  for (const t of ts) kind.apply(state, log[t]);
+  return state;
+}
+
+function encodeTurnLog(log) {
+  if (!log || "object" != typeof log) return log;
+  const ts = Object.keys(log);
+  return ts.some(k => String(Number(k)) !== k || !(Number(k) >= 0) || "string" != typeof log[k] || /[;:]/.test(log[k])) ? log : ts.map(Number).sort((x, y) => x - y).map(t => t + ":" + log[t]).join(";");
+}
+
+function decodeTurnLog(str) {
+  if ("string" != typeof str) return str;
+  const log = {};
+  for (const part of str.split(";")) {
+    const i = part.indexOf(":");
+    i > 0 && (log[Number(part.slice(0, i))] = part.slice(i + 1));
+  }
+  return log;
+}
+
 const isFp = v => "string" == typeof v && /^[0-9a-f]{6}$/.test(v);
 
 function encodeAge(a) {
@@ -394,7 +438,7 @@ function encodeAge(a) {
         continue;
       }
     }
-    out[key] = "bt" === key ? encodeBt(a[key]) : a[key];
+    out[key] = "bt" === key ? encodeBt(a[key]) : key in TURN_LOG_KEYS ? encodeTurnLog(a[key]) : a[key];
   }
   const turns = a.turns;
   if (!turns || "object" != typeof turns) return Object.assign(out, {
@@ -482,7 +526,7 @@ function encodeAge(a) {
 function decodeAge(e, only) {
   if (!e || "object" != typeof e) return e;
   const a = {};
-  for (const key in e) key in AGE_CODEC_KEYS || ("bt" !== key ? (!only || "tf" !== key && "bd" !== key && "sv" !== key) && (a[key] = e[key]) : only || (a.bt = decodeBt(e.bt)));
+  for (const key in e) key in AGE_CODEC_KEYS || ("bt" !== key ? (!only || "tf" !== key && "bd" !== key && "sv" !== key) && (key in TURN_LOG_KEYS ? only || (a[key] = decodeTurnLog(e[key])) : a[key] = e[key]) : only || (a.bt = decodeBt(e.bt)));
   if (!only && Array.isArray(e.bk) && (a.bd = function(k, p) {
     const bd = {};
     for (const field in p || {}) for (const pid in p[field]) {
@@ -1797,6 +1841,7 @@ const DEFAULT_HOTKEYS = {
   chartsMode: "KeyC",
   leadersMode: "KeyL",
   mapMode: "KeyM",
+  relationsMode: "KeyR",
   leadersCompare: "KeyV",
   leadersGrouped: "KeyG",
   leadersSelectAll: "KeyA",
@@ -1806,7 +1851,7 @@ const DEFAULT_HOTKEYS = {
   playPause: "Slash",
   playSlower: "KeyJ",
   playFaster: "KeyK"
-}, HOTKEY_SLOT_KEYS = [ "catPrev", "catNext", "chartPrev", "chartNext", "pagePrev", "pageNext", "openHof", "openOptions", "chartsMode", "leadersMode", "mapMode", "leadersCompare", "leadersGrouped", "leadersSelectAll", "leadersStatGroups", "turnPrev", "turnNext", "playPause", "playSlower", "playFaster" ], ENGINE_WATCHED_ACTIONS = [ "unit-heal", "unit-fortify", "unit-sleep", "unit-alert", "unit-auto-explore", "unit-move", "unit-ranged-attack", "unit-skip-turn", "open-greatworks", "open-techs", "open-civics", "open-traditions", "open-rankings", "open-attributes", "open-civilopedia", "open-advisors", "open-legacies", "open-religion", "open-trade", "open-ozq-chronicle", "quick-save", "quick-load", "toggle-grid-layer", "toggle-yields-layer", "toggle-resources-layer", "toggle-frame-stats", "next-action", "keyboard-enter", "text-to-speech-keyboard", "keyboard-inspect-tooltip" ], ENGINE_NO_SKIP_KEYDOWN = {
+}, HOTKEY_SLOT_KEYS = [ "catPrev", "catNext", "chartPrev", "chartNext", "pagePrev", "pageNext", "openHof", "openOptions", "chartsMode", "leadersMode", "relationsMode", "mapMode", "leadersCompare", "leadersGrouped", "leadersSelectAll", "leadersStatGroups", "turnPrev", "turnNext", "playPause", "playSlower", "playFaster" ], ENGINE_WATCHED_ACTIONS = [ "unit-heal", "unit-fortify", "unit-sleep", "unit-alert", "unit-auto-explore", "unit-move", "unit-ranged-attack", "unit-skip-turn", "open-greatworks", "open-techs", "open-civics", "open-traditions", "open-rankings", "open-attributes", "open-civilopedia", "open-advisors", "open-legacies", "open-religion", "open-trade", "open-ozq-chronicle", "quick-save", "quick-load", "toggle-grid-layer", "toggle-yields-layer", "toggle-resources-layer", "toggle-frame-stats", "next-action", "keyboard-enter", "text-to-speech-keyboard", "keyboard-inspect-tooltip" ], ENGINE_NO_SKIP_KEYDOWN = {
   "toggle-grid-layer": !0,
   "toggle-yields-layer": !0,
   "toggle-resources-layer": !0,
@@ -2636,6 +2681,16 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
     const pid = metaLocalPid(e && e.meta);
     return null != pid ? gameSummaryView(e, pid, SUMMARY_FIELDS) : decodeGame(e);
   },
+  relPairKey: (a, b) => a < b ? b36(a) + b36(b) : b36(b) + b36(a),
+  relPairPids: k => [ parseInt(k[0], 36), parseInt(k[1], 36) ],
+  RELATIONS_LOG: RELATIONS_LOG,
+  SUZERAIN_LOG: SUZERAIN_LOG,
+  turnLogState: turnLogState,
+  turnLogPut: function(log, turn, now, kind) {
+    log = log || {};
+    const entry = kind.diff(turnLogState(log, turn - 1, kind), now), first = !Object.keys(log).some(k => Number(k) < turn);
+    return entry || first ? log[turn] = entry : delete log[turn], log;
+  },
   FORK_SEP: "~",
   campaignBranchIds: campaignBranchIds,
   nextForkId: function(c, rootId) {
@@ -2762,7 +2817,7 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
       if (aci > ci) {
         if (a && a.bd) for (const tk in a.bd) dropped.push(a.bd[tk]);
         delete out.ages[ak];
-      } else if (aci === ci && a) for (const key of [ "turns", "tf", "bd", "sv" ]) for (const tk in a[key] || {}) Number(tk) > t && ("bd" === key && dropped.push(a.bd[tk]), 
+      } else if (aci === ci && a) for (const key of [ "turns", "tf", "bd", "sv", "dp", "sz" ]) for (const tk in a[key] || {}) Number(tk) > t && ("bd" === key && dropped.push(a.bd[tk]), 
       delete a[key][tk]);
     }
     for (const d of dropped) for (const field in d || {}) {

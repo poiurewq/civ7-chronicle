@@ -110,6 +110,9 @@ const TOGGLES = [ {
 }, {
   id: "top",
   loc: "LOC_CHRONICLE_MAP_TOP"
+}, {
+  id: "relations",
+  loc: "LOC_CHRONICLE_MAP_RELATIONS"
 } ], REVEAL = {
   id: "reveal",
   loc: "LOC_CHRONICLE_MAP_REVEAL",
@@ -188,8 +191,11 @@ try {
           const b = rankChips[r.id];
           b.style.display = m ? "flex" : "none", paint(b, !!m && m.id === r.id);
         }
-        dim.style.display = m ? "block" : "none", terrainDim.style.display = "religion" === colouring() ? "block" : "none";
-      }, spacer = el("div", "flex:1 1 auto"), rankChips = {};
+        dim.style.display = m ? "block" : "none", terrainDim.style.display = "religion" === colouring() || "relations" === colouring() ? "block" : "none", 
+        relLabel.style.display = "relations" === colouring() ? "flex" : "none";
+      }, relLabel = el("div", "display:none;flex-direction:row;align-items:center;flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;font-size:0.8rem;margin-left:4px"), relName = el("div", "flex-shrink:0;margin-right:10px;font-weight:bold;" + NAME_OUTLINE), relHint = el("div", "flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#8A7F63");
+      relLabel.appendChild(relName), relLabel.appendChild(relHint);
+      const spacer = el("div", "flex:1 1 auto"), rankChips = {};
       keyed.forEach((t, k) => {
         const b = el("div", (t === COLOURINGS[0] || t === REVEAL ? "margin-left:12px;" : "") + "padding:5px 12px;margin-right:6px;font-size:0.8rem;cursor:pointer;border:1px solid #6B5842", `${k + 1} ${T(t.loc)}`);
         if (b.className = "font-title uppercase tracking-150", b.addEventListener("click", () => {
@@ -201,6 +207,7 @@ try {
             memory.colour = "top", memory.rank = r.id, paintBar(), queueDraw();
           }), rankChips[r.id] = c, bar.appendChild(c);
         }
+        "relations" === t.id && bar.appendChild(relLabel);
       }), spacer.parentNode || bar.appendChild(spacer), paintBar();
       const ageOf = k => k.slice(0, k.lastIndexOf(":")), turnOf = k => Number(k.slice(k.lastIndexOf(":") + 1)), ciOf = ak => {
         const a = store.ages && store.ages[ak];
@@ -290,8 +297,21 @@ try {
         for (const [i] of cursor.L.sArea || []) areaArr[i] = at("sArea", i);
         return areaFi = curFi, areaArr;
       }
-      const ownerCache = new Map;
+      const ownerCache = new Map, vassalCache = new Map;
+      let suzNow = null;
       function ownerStyle(pid) {
+        const suz = suzNow ? suzNow[pid] : null;
+        if (null != suz && suz !== pid && !suzNow[suz]) return function(suz) {
+          let st = vassalCache.get(suz);
+          if (st) return st;
+          const sst = ownerStyle(suz), fill = sst.fill.map((v, n) => Math.round(v + .5 * (OTHER_OWNER[n] - v))), [h, s, l] = toHsl(fill);
+          return st = {
+            fill: fill,
+            border: sst.border,
+            split: [ rgba(sst.fill, 1), sst.border ],
+            text: rgba(fromHsl([ h, s, Math.max(l, .8) ]), 1)
+          }, vassalCache.set(suz, st), st;
+        }(suz);
         let st = ownerCache.get(pid);
         if (st) return st;
         const pair = opts.coloursOf ? opts.coloursOf(pid) : null, fill = pair ? function(pri, sec) {
@@ -329,7 +349,44 @@ try {
         if (ip) return ip;
         for (const [i] of st.L.sCap || []) if (valIn(st, "owner", i) === pid && 1 & valIn(st, "sCap", i)) return valIn(st, "sName", i);
         return "";
-      }, ownerName = pid => ownerNameIn(cursor, pid), isOpenWater = i => {
+      }, ownerName = pid => ownerNameIn(cursor, pid), rel = opts.relations || null, relPids = rel && rel.pids || [], relChosen = () => {
+        const m = rel && rel.memory ? rel.memory.pid : null;
+        return null != m && relPids.indexOf(m) >= 0 ? m : rel && relPids.indexOf(rel.viewer) >= 0 ? rel.viewer : relPids.length ? relPids[0] : null;
+      };
+      let relSnap = null, relSnapFi = -2;
+      function relSnapNow() {
+        return relSnapFi !== curFi && (relSnapFi = curFi, relSnap = rel && curFi >= 0 ? rel.stateAt(ageOf(mp.f[curFi]), turnOf(mp.f[curFi])) : null), 
+        relSnap;
+      }
+      function relStateOf(pid) {
+        const me = relChosen(), snap = relSnapNow();
+        if (null == pid || null == me || pid === me || !snap || relPids.indexOf(pid) < 0) return null;
+        const p = positions[lastPi];
+        return p && p.living && p.living.has(pid) && p.living.has(me) ? rel.pairShown && !rel.pairShown(me, pid) ? null : snap[rel.pairKey(me, pid)] || "n" : null;
+      }
+      const relCacheS = new Map;
+      let relFirstFi = null;
+      function paintRelLabel() {
+        if ("relations" !== colouring()) return;
+        const me = relChosen();
+        relName.textContent = null != me ? ownerName(me) || "?" : "", relName.style.color = null != me ? ownerStyle(me).text : "#E5DCC3";
+        let hint = T("LOC_CHRONICLE_MAP_REL_HINT");
+        if (!relSnapNow()) {
+          const f = function() {
+            if (null == relFirstFi) {
+              relFirstFi = -1;
+              for (let fi = 0; rel && fi < mp.f.length; fi++) if (rel.stateAt(ageOf(mp.f[fi]), turnOf(mp.f[fi]))) {
+                relFirstFi = fi;
+                break;
+              }
+            }
+            return relFirstFi;
+          }();
+          hint = f < 0 ? T("LOC_CHRONICLE_REL_NONE") : T("LOC_CHRONICLE_REL_FROM", label(f));
+        }
+        relHint.textContent = hint;
+      }
+      const isOpenWater = i => {
         const t = at("terrain", i);
         return "TERRAIN_COAST" === t || "TERRAIN_OCEAN" === t;
       };
@@ -803,16 +860,34 @@ try {
         if (!geo && !layout()) return void requestAnimationFrame(draw);
         const ctx = canvas.getContext("2d"), bctx = baseCanvas.getContext("2d"), tctx = tintCanvas.getContext("2d");
         if (!ctx || !bctx || !tctx) return;
-        mapLogAdvance(mp, cursor, curFi);
+        mapLogAdvance(mp, cursor, curFi), suzNow = opts.suzerainsAt ? opts.suzerainsAt(ageOf(mp.f[curFi]), turnOf(mp.f[curFi])) : null;
         const reveal = on("reveal"), wash = on("geography"), seen = i => reveal || 1 === at("revealed", i), r = geo.r, key = [ reveal ? "all" : layerVersion("revealed"), layerVersion("terrain"), layerVersion("biome"), layerVersion("feature"), layerVersion("river"), wash ? layerVersion("distant") : "off", geo.cw, geo.ch ].join("|");
         key !== baseKey && (drawBase(bctx, seen, reveal), baseKey = key), tctx.clearRect(0, 0, geo.cw, geo.ch), 
         ctx.clearRect(0, 0, geo.cw, geo.ch);
-        const relOn = on("religion"), area = settlementAreas(), styleAt = (i, o) => relOn && area[i] >= 0 ? relStyle(at("sRel", area[i])) : ownerStyle(o), tint = new Map, urban = new Map, urbanColour = new Map;
+        const relOn = on("religion"), area = settlementAreas(), styleAt = (i, o) => relOn && area[i] >= 0 ? relStyle(at("sRel", area[i])) : ownerStyle(o), dipOn = "relations" === colouring() && !!rel, dipStyles = new Map, fillAt = dipOn ? (i, o) => {
+          let st = dipStyles.get(o);
+          return st || dipStyles.set(o, st = function(pid) {
+            if (null != pid && pid === relChosen()) return ownerStyle(pid);
+            const s = relStateOf(pid) || "n";
+            let st = relCacheS.get(s);
+            if (!st) {
+              const fill = "n" === s ? NO_RELIGION : parseRgb(rel.states[s].colour);
+              st = {
+                fill: fill,
+                border: rgba(fill, 1),
+                text: rgba(fill, 1)
+              }, relCacheS.set(s, st);
+            }
+            return st;
+          }(o)), st;
+        } : styleAt;
+        "relations" === colouring() && paintRelLabel();
+        const tint = new Map, urban = new Map, urbanColour = new Map;
         for (let i = 0; i < N; i++) {
           if (!seen(i)) continue;
           const o = at("owner", i);
           if (null == o) continue;
-          const st = styleAt(i, o);
+          const st = fillAt(i, o);
           if (null != at("district", i) || at("sName", i)) {
             const t = terrainColour(i, wash && at("distant", i)), k = t + "|" + st.fill;
             let c = urbanColour.get(k);
@@ -847,6 +922,7 @@ try {
         }
         function edgeRuns(isEdge) {
           const runs = new Map;
+          runs.halves = new Map;
           for (let i = 0; i < N; i++) {
             if (!seen(i)) continue;
             const o = at("owner", i);
@@ -854,8 +930,8 @@ try {
             let mask = 0;
             for (let e = 0; e < 6; e++) isEdge(i, o, neighbour(i, e)) && (mask |= 1 << e);
             if (!mask) continue;
-            const colour = styleAt(i, o).border;
-            if (63 !== mask) for (let e = 0; e < 6; e++) {
+            const st = styleAt(i, o), colour = st.border;
+            if (st.split) for (let e = 0; e < 6; e++) mask & 1 << e && pushTo(runs.halves, st.split, [ i, e ]); else if (63 !== mask) for (let e = 0; e < 6; e++) {
               if (!(mask & 1 << e) || mask & 1 << (e + 5) % 6) continue;
               let n = 0;
               for (;n < 6 && mask & 1 << (e + n) % 6; ) n++;
@@ -879,6 +955,17 @@ try {
                   ctx.lineTo(x0 + ri * c[0], y0 + ri * c[1]);
                 }
                 6 === n && ctx.closePath();
+              }
+              ctx.stroke();
+            }
+          }
+          for (const [pair, list] of runs.halves || []) for (let h = 0; h < 2; h++) {
+            ctx.strokeStyle = pair[h];
+            for (let a = 0; a < list.length; a += 64) {
+              ctx.beginPath();
+              for (let q = a, z = Math.min(list.length, a + 64); q < z; q++) {
+                const [i, e] = list[q], x0 = cx(i), y0 = cy(i), c0 = CORNER[e], c1 = CORNER[(e + 1) % 6], ax = x0 + ri * c0[0], ay = y0 + ri * c0[1], bx = x0 + ri * c1[0], by = y0 + ri * c1[1], mx = (ax + bx) / 2, my = (ay + by) / 2;
+                0 === h ? (ctx.moveTo(ax, ay), ctx.lineTo(mx, my)) : (ctx.moveTo(mx, my), ctx.lineTo(bx, by));
               }
               ctx.stroke();
             }
@@ -1047,6 +1134,22 @@ try {
           drawQueued = !1, draw();
         }));
       };
+      function plotAt(px, py) {
+        if (!geo) return -1;
+        const row = Math.round((py - geo.oy - geo.r) / (1.5 * geo.r));
+        let best = -1, bd = 1 / 0;
+        for (const yr of [ row - 1, row, row + 1 ]) {
+          const y = H - 1 - yr;
+          if (y < 0 || y >= H) continue;
+          const xf = (px - geo.ox) / geo.hw - .5 - (1 & y ? .5 : 0);
+          for (const x of [ Math.floor(xf), Math.ceil(xf) ]) {
+            if (x < 0 || x >= W) continue;
+            const i = y * W + x, d = (cx(i) - px) ** 2 + (cy(i) - py) ** 2;
+            d < bd && (bd = d, best = i);
+          }
+        }
+        return bd <= geo.r * geo.r ? best : -1;
+      }
       function plotLines(i) {
         const out = [], add = (text, colour) => {
           text && out.push([ text, colour ]);
@@ -1098,6 +1201,10 @@ try {
           }
         }
         null != o && add(ownerName(o) || "?", ownerStyle(o).text);
+        const suz = null != o && suzNow ? suzNow[o] : null;
+        null != suz && suz !== o && add(T("LOC_CHRONICLE_MAP_SUZERAIN", ownerName(suz) || "?"), ownerStyle(suz).text);
+        const rs = "relations" === colouring() ? relStateOf(o) : null;
+        rs && add(T("LOC_CHRONICLE_MAP_REL_TOWARD", ownerName(relChosen()) || "?", T(rel.states[rs].loc)), "n" === rs ? "#B7A987" : rel.states[rs].colour);
         const d = at("district", i);
         null != d && add("string" == typeof d ? typeName("UniqueQuarters", d) : typeName("Districts", "DISTRICT_URBAN"));
         const w = at("wonder", i);
@@ -1136,22 +1243,7 @@ try {
           rect = stage.getBoundingClientRect();
         } catch (x) {}
         if (!rect || curFi < 0) return void (tip.style.display = "none");
-        const px = e.clientX - rect.left, py = e.clientY - rect.top, i = function(px, py) {
-          if (!geo) return -1;
-          const row = Math.round((py - geo.oy - geo.r) / (1.5 * geo.r));
-          let best = -1, bd = 1 / 0;
-          for (const yr of [ row - 1, row, row + 1 ]) {
-            const y = H - 1 - yr;
-            if (y < 0 || y >= H) continue;
-            const xf = (px - geo.ox) / geo.hw - .5 - (1 & y ? .5 : 0);
-            for (const x of [ Math.floor(xf), Math.ceil(xf) ]) {
-              if (x < 0 || x >= W) continue;
-              const i = y * W + x, d = (cx(i) - px) ** 2 + (cy(i) - py) ** 2;
-              d < bd && (bd = d, best = i);
-            }
-          }
-          return bd <= geo.r * geo.r ? best : -1;
-        }(px, py);
+        const px = e.clientX - rect.left, py = e.clientY - rect.top, i = plotAt(px, py);
         if (i < 0 || !on("reveal") && 1 !== at("revealed", i)) return void (tip.style.display = "none");
         const lines = plotLines(i);
         lines.length ? (tip.textContent = "", lines.forEach(([text, colour], k) => {
@@ -1160,6 +1252,18 @@ try {
         tip.style.display = "block") : tip.style.display = "none";
       }), stage.addEventListener("mouseleave", () => {
         tip.style.display = "none";
+      }), stage.addEventListener("click", e => {
+        if ("relations" !== colouring() || !rel || !rel.memory || curFi < 0) return;
+        let rect = null;
+        try {
+          rect = stage.getBoundingClientRect();
+        } catch (x) {}
+        if (!rect) return;
+        const i = plotAt(e.clientX - rect.left, e.clientY - rect.top);
+        if (i < 0 || !on("reveal") && 1 !== at("revealed", i)) return;
+        const o = at("owner", i);
+        null == o || relPids.indexOf(o) < 0 || o === relChosen() || (rel.memory.pid = o, 
+        queueDraw());
       });
       let lastPi = -1;
       return api.setIndex = (i, playing) => {
