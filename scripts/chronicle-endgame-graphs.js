@@ -3372,7 +3372,7 @@ function renderChart(ui, metric, view, page) {
   activeChart = new Chart(ui.canvas.getContext("2d"), config), config._ozqStand && (activeChart.$ozqRace = config._ozqStand.R, 
   raceFrame(activeChart, config._ozqStand.i, config._ozqStand.f, Date.now()));
   const scrubOpts = config._ozqScrubOpts;
-  scrubOpts && bindTrendsScrubber(activeChart, scrubOpts);
+  scrubOpts && (bindTrendsScrubber(activeChart, scrubOpts), ui.play && ui.play.xsFor && "trend" === view && metric.trend && lineRaceFrame(activeChart, ui.play.xsFor(metric.trend), ui.play.i, ui.play.f));
   const chart = activeChart;
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
@@ -4195,7 +4195,7 @@ try {
     close: closeOverlay,
     refreshDockButton: refreshDockButton,
     refreshPauseMenuButton: refreshPauseMenuButton,
-    version: "0.53.0"
+    version: "0.53.2"
   };
 } catch (e) {
   try {
@@ -4205,7 +4205,7 @@ try {
       close: closeOverlay,
       refreshDockButton: refreshDockButton,
       refreshPauseMenuButton: refreshPauseMenuButton,
-      version: "0.53.0"
+      version: "0.53.2"
     };
   } catch (e2) {}
 }
@@ -4800,7 +4800,8 @@ function openOverlay(opts) {
     playLast = 0, ui.play = {
       ats: playAts,
       i: playPos,
-      f: 0
+      f: 0,
+      xsFor: playXsFor
     }, setPlayIndex(playPos), "charts" === curMode && curMetric && renderPage(), paintPlay(), 
     playRaf = requestAnimationFrame(playTick), 0));
   }
@@ -5051,7 +5052,7 @@ function openOverlay(opts) {
             }
           }), panel.insertBefore(relView.el, turnStrip ? turnStrip.el : chipSlot);
         }
-        relView.el.style.display = "flex", relView.render(), relView.setIndex(selIndex);
+        relView.show(selIndex);
       } else {
         if (!mapView) {
           const ctx = ensureStoreLayout(), meta = ctx && ctx.store && ctx.store.meta, majors = meta && meta.players || {};
@@ -5118,7 +5119,7 @@ function openOverlay(opts) {
             }
           }), panel.insertBefore(mapView.el, turnStrip ? turnStrip.el : chipSlot);
         }
-        mapView.el.style.display = "flex", mapView.render(), mapView.setIndex(selIndex);
+        mapView.show(selIndex);
       }
       return turnStrip && (turnStrip.setIndex(null == selIndex ? lastPos : selIndex), 
       turnStrip.el.style.display = "flex"), setNote(ui, "", null, !0), paintHint(), paintCatButtons(), 

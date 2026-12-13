@@ -165,6 +165,9 @@ try {
         setIndex() {},
         toggleLayer: () => !1,
         render() {},
+        show() {
+          root.style.display = "flex";
+        },
         destroy() {}
       };
       if (!mp) return showNote(T("LOC_CHRONICLE_MAP_NONE")), api;
@@ -854,7 +857,9 @@ try {
         terrainCache.set(k, c)), c;
       }
       const DISTANT_WASH = [ 190, 205, 255 ], mixRgb = (a, b, k) => a ? `rgb(${a.map((v, n) => Math.round(v + (b[n] - v) * k)).join(",")})` : rgba(b, 1);
-      let dead = !1;
+      let dead = !1, drawnFi = -1;
+      const relDrawKey = () => "relations" === colouring() ? relChosen() : null;
+      let drawnRel = null;
       function draw() {
         if (curFi < 0 || dead || "none" === root.style.display) return;
         if (!geo && !layout()) return void requestAnimationFrame(draw);
@@ -1126,7 +1131,7 @@ try {
           }
           for (const [k] of cursor.L.volcanoName || []) seen(k) && addLabel(at("volcanoName", k), cx(k), cy(k) + .6 * r, "#FFB08A", .62);
         }
-        renderEvents(seen);
+        renderEvents(seen), drawnFi = curFi, drawnRel = relDrawKey(), stage.style.visibility = "";
       }
       let drawQueued = !1;
       const queueDraw = () => {
@@ -1276,7 +1281,7 @@ try {
           stopFloats(), curFi = -1;
           const ctx = geo || layout() ? canvas.getContext("2d") : null;
           return ctx && (ctx.fillStyle = BG, ctx.fillRect(0, 0, geo.cw, geo.ch)), clearLabels(), 
-          tip.style.display = "none", void showNote(T("LOC_CHRONICLE_MAP_FROM", label(0)));
+          tip.style.display = "none", showNote(T("LOC_CHRONICLE_MAP_FROM", label(0))), void (stage.style.visibility = "");
         }
         showNote(""), fi !== curFi ? (curFi = fi, queueDraw()) : !drawQueued && geo && renderEvents(k => on("reveal") || 1 === at("revealed", k));
       }, api.toggleLayer = k => {
@@ -1291,6 +1296,11 @@ try {
         })(t.id), !0) : (memory.layers[t.id] = !on(t.id), paintBar(), queueDraw(), !0));
       }, api.render = () => {
         geo = null, queueDraw();
+      }, api.show = i => {
+        root.style.display = "flex", api.render(), api.setIndex(i);
+        const repicked = relDrawKey() !== drawnRel;
+        curFi >= 0 && (curFi !== drawnFi || repicked) && (stage.style.visibility = "hidden"), 
+        curFi >= 0 && repicked && paintRelLabel();
       }, api.destroy = () => {
         dead = !0, iconWaiters.delete(queueDraw), stopFloats();
       }, api;

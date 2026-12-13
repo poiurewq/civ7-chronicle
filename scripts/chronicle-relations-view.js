@@ -89,6 +89,9 @@ try {
         setIndex() {},
         thumb() {},
         render() {},
+        show() {
+          root.style.display = "flex";
+        },
         destroy() {}
       }, last = positions.length - 1, span = Math.max(1, opts.timeline && opts.timeline.end || 0), xs = positions.map(p => p.x), legend = el("div", "display:flex;flex-direction:row;align-items:center;flex-shrink:0;margin-bottom:8px");
       for (const x of STATES) {
@@ -118,7 +121,7 @@ try {
       root.appendChild(tip);
       const idents = new Map, ident = pid => (idents.has(pid) || idents.set(pid, opts.ident(pid)), 
       idents.get(pid)), seats = new Map, smallPortraits = new Map;
-      let cur = last, size = 0, geo = null, drawn = [], bandsKey = "", band = null, thumbX = null, bandsH = 0, bandsAnim = 0, settleRaf = 0, easing = !1, dead = !1, drawQueued = !1;
+      let drawnPick, cur = last, size = 0, geo = null, drawn = [], bandsKey = "", band = null, thumbX = null, bandsH = 0, bandsAnim = 0, settleRaf = 0, easing = !1, dead = !1, drawQueued = !1, drawnAt = null;
       const shown = () => !dead && "none" !== root.style.display, picked = () => null != memory.pid && pids.indexOf(memory.pid) >= 0 ? memory.pid : null;
       function seatState(pid, i) {
         const p = positions[i];
@@ -235,6 +238,16 @@ try {
           s.name.style.color = on ? "#FFD98A" : "#E5DCC3", s.name.style.fontWeight = on ? "bold" : "normal", 
           s.name.style.fontSize = on ? "0.85rem" : "0.75rem";
         }
+      }
+      function paintNote() {
+        let text = "";
+        if (api.hasData) {
+          if (!snaps[cur]) {
+            const p = positions[firstRecorded];
+            text = T("LOC_CHRONICLE_REL_FROM", opts.turnLabel ? opts.turnLabel(akOfCi[p.ci], p.t) : String(p.t));
+          }
+        } else text = T("LOC_CHRONICLE_REL_NONE");
+        note.textContent = text, note.style.display = text ? "flex" : "none", pickHint.textContent = api.hasData && null == picked() ? T("LOC_CHRONICLE_REL_PICK") : "";
       }
       function bandRivals(sel) {
         return pids.filter(pid => pid !== sel && firstLiving.has(pid) && (!opts.pairShown || opts.pairShown(sel, pid)));
@@ -364,16 +377,9 @@ try {
         dragging = !1, window.removeEventListener("mousemove", onDragMove), window.removeEventListener("mouseup", onDragUp);
       };
       function draw(keepBands) {
-        drawQueued = !1, shown() && (layout() ? (paintSeats(), function() {
-          let text = "";
-          if (api.hasData) {
-            if (!snaps[cur]) {
-              const p = positions[firstRecorded];
-              text = T("LOC_CHRONICLE_REL_FROM", opts.turnLabel ? opts.turnLabel(akOfCi[p.ci], p.t) : String(p.t));
-            }
-          } else text = T("LOC_CHRONICLE_REL_NONE");
-          note.textContent = text, note.style.display = text ? "flex" : "none", pickHint.textContent = api.hasData && null == picked() ? T("LOC_CHRONICLE_REL_PICK") : "";
-        }(), drawLines(), keepBands || drawBands(), easing || bandsH === bandsTarget() || animateBands()) : requestAnimationFrame(() => draw()));
+        drawQueued = !1, shown() && (layout() ? (paintSeats(), paintNote(), drawLines(), 
+        drawnAt = cur, drawnPick = picked(), stage.style.visibility = "", keepBands || drawBands(), 
+        bands.style.visibility = "", easing || bandsH === bandsTarget() || animateBands()) : requestAnimationFrame(() => draw()));
       }
       function queueDraw() {
         drawQueued || (drawQueued = !0, requestAnimationFrame(() => draw()));
@@ -411,6 +417,11 @@ try {
         thumbX = x, placeCursor();
       }, api.render = () => {
         queueDraw();
+      }, api.show = i => {
+        root.style.display = "flex", api.setIndex(i);
+        const repicked = picked() !== drawnPick;
+        (cur !== drawnAt || repicked) && (stage.style.visibility = "hidden"), repicked && (bands.style.visibility = "hidden", 
+        paintNote());
       }, api.destroy = () => {
         dead = !0, bandsAnim && (cancelAnimationFrame(bandsAnim), bandsAnim = 0), settleRaf && (cancelAnimationFrame(settleRaf), 
         settleRaf = 0), easing = !1, dragging && onDragUp();

@@ -4,6 +4,8 @@ A UI-only quality-of-life mod for **Sid Meier's Civilization VII**. Per-turn gra
 
 Civ 7 tracks a lot of historical data and barely shows it. Chronicle surfaces it.
 
+**Chronicle changes no gameplay rules and never touches your saves.** Turn it off or on at any turn. It just skips the turns it was off.
+
 ## What it does
 
 Open a full-screen stats overlay from:
@@ -14,8 +16,6 @@ Open a full-screen stats overlay from:
 - The **end-of-game results screen**. Accessibility hotkeys including F2 do not fire there, same as the base game.
 
 Open **Hall of Fame** from the Main Menu or from the Chronicle overlay. It lists every campaign Chronicle has tracked: win/loss record, per-leader and per-civilization stats, game history, and high-score / fastest-finish boards. Open any past game for Chronicle graphs from the log. On the History tab, **Manage** shows how much space each game takes, and lets you export or delete recorded games, or reset the whole Hall of Fame. Only Chronicle's own stats are cleared. Your save files are never touched. Play on differently from an earlier save and the new **fork** is kept as its own game. The **Triumphs** tab shows all 90 triumphs by Age and attribute, which ones you have completed, and the campaigns you earned them in. Click a triumph to see what it requires.
-
-This mod changes no gameplay rules and does **not** affect your saved games.
 
 ### Languages
 
