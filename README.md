@@ -1,10 +1,34 @@
-# 编年史 Chronicle - Stats, Graphs, Map & Hall of Fame
+# Chronicle 编年史 - Stats, Graphs, Map & Hall of Fame
 
 A UI-only quality-of-life mod for **Sid Meier's Civilization VII**. Per-turn graphs and breakdowns for every player, plus a Hall of Fame across campaigns.
 
 Civ 7 tracks a lot of historical data and barely shows it. Chronicle surfaces it.
 
 **Chronicle changes no gameplay rules and never touches your saves.** Turn it off or on at any turn. It just skips the turns it was off.
+
+## Installation
+
+On Steam, **subscribe on the Steam Workshop**. Steam downloads and updates the mod for you. Non-Steam players can install the zip by hand.
+
+### Option A: Steam Workshop
+
+1. Open the [Chronicle Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3761407790) and click **Subscribe**.
+2. Launch Civ 7 → **Additional Content / Mods** → enable **Chronicle**.
+
+Steam keeps it up to date. To uninstall, **Unsubscribe**.
+
+### Option B: manual install
+
+1. Get the latest zip from [CivFanatics Downloads](https://forums.civfanatics.com/resources/chronicle-stats-graphs-hall-of-fame.32899/) or this repo's release package.
+2. Locate your Civ 7 mods folder:
+   - **macOS:** `~/Library/Application Support/Civilization VII/Mods/`
+   - **Windows:** `%LOCALAPPDATA%\Firaxis Games\Sid Meier's Civilization VII\Mods\`
+3. Copy the entire `ozq-chronicle` folder into that `Mods` folder.
+4. Launch Civ 7 → **Additional Content / Mods** → enable **Chronicle**.
+
+To uninstall, disable it in the Mods menu or delete the `ozq-chronicle` folder.
+
+> **Don't mix install paths.** A Workshop subscription and a hand-copied `Mods/` folder share the same mod id and conflict. Pick one.
 
 ## What it does
 
@@ -70,6 +94,7 @@ Pick any turn Chronicle has logged and the whole overlay shows how every civ sto
 - Trends charts run Ages end to end, with a faint line at each Age boundary.
 - Charts with no data are **hidden automatically**. An Antiquity game will not show empty Tourism or Great People charts.
 - Colors too dark to read are brightened. Near-identical civ colors are nudged apart.
+- With a colorblind mode set in the game's Accessibility options, Chronicle's own colors switch to sets chosen for that mode: Relations states, religions with a hidden founder, and the Age bands. Civ colors stay as the game gives them.
 
 ### Fog of war and settings
 
@@ -162,34 +187,6 @@ Some of the game's stats are not quite the same thing. Its settlements count is 
 ## Limitations
 
 - **Cross-Age history exists only for Ages you played with Chronicle enabled.** Enable it before starting a game for the whole story. With **Fill early turns from the game log** on, the game's own record can fill in only the Age you are currently in.
-
-## Installation
-
-On Steam, **subscribe on the Steam Workshop**. Steam downloads and updates the mod for you. Non-Steam players can install the zip by hand, or use **CivMods**.
-
-### Option A: Steam Workshop
-
-1. Open the [Chronicle Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3761407790) and click **Subscribe**.
-2. Launch Civ 7 → **Additional Content / Mods** → enable **Chronicle**.
-
-Steam keeps it up to date. To uninstall, **Unsubscribe**.
-
-### Option B: manual install
-
-1. Get the latest zip from [CivFanatics Downloads](https://forums.civfanatics.com/resources/chronicle-stats-graphs-hall-of-fame.32899/) or this repo's release package.
-2. Locate your Civ 7 mods folder:
-   - **macOS:** `~/Library/Application Support/Civilization VII/Mods/`
-   - **Windows:** `%LOCALAPPDATA%\Firaxis Games\Sid Meier's Civilization VII\Mods\`
-3. Copy the entire `ozq-chronicle` folder into that `Mods` folder.
-4. Launch Civ 7 → **Additional Content / Mods** → enable **Chronicle**.
-
-To uninstall, disable it in the Mods menu or delete the `ozq-chronicle` folder.
-
-### Option C: CivMods
-
-If you use [CivMods](https://civmods.com), open the [Chronicle install link](https://civmods.com/install?modCfId=32899). Download the app first if you do not have it yet.
-
-> **Don't mix install paths.** Workshop subscription, a hand-copied `Mods/` folder, and a CivMods install share the same mod id and conflict. Pick one.
 
 ## Compatibility
 

@@ -1,7 +1,7 @@
 /*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
-const {L: T, RELATIONS_LOG: RELATIONS_LOG, relPairKey: relPairKey} = globalThis.ozqChronicleCommon;
+const {L: T, RELATIONS_LOG: RELATIONS_LOG, relPairKey: relPairKey, forColorblind: forColorblind, makeCanvasKeepAlive: makeCanvasKeepAlive} = globalThis.ozqChronicleCommon;
 
 function el(tag, style, text) {
   const e = document.createElement(tag);
@@ -44,7 +44,38 @@ const STATES = [ {
   loc: "LOC_CHRONICLE_REL_ALLIANCE",
   colour: "#2F86D6",
   width: 4
-} ], STATE = {};
+} ], cvdStates = forColorblind({}, {
+  1: {
+    w: "#9D5A01",
+    h: "#F99456",
+    u: "#FFFF3E",
+    f: "#A8E6FD",
+    p: "#0D9FF6",
+    a: "#084E9A"
+  },
+  2: {
+    w: "#A45301",
+    h: "#E79556",
+    u: "#FFFF00",
+    f: "#AEFEFF",
+    p: "#72BEFF",
+    a: "#1261C1"
+  },
+  3: {
+    w: "#C10000",
+    h: "#FF76A3",
+    u: "#FED8F0",
+    f: "#D8FECC",
+    p: "#04B081",
+    a: "#41627C"
+  }
+});
+
+STATES.forEach(x => {
+  cvdStates[x.s] && (x.colour = cvdStates[x.s]);
+});
+
+const STATE = {};
 
 function alpha(hex, a) {
   const n = parseInt(hex.slice(1), 16);
@@ -122,7 +153,7 @@ try {
       const idents = new Map, ident = pid => (idents.has(pid) || idents.set(pid, opts.ident(pid)), 
       idents.get(pid)), seats = new Map, smallPortraits = new Map;
       let drawnPick, cur = last, size = 0, geo = null, drawn = [], bandsKey = "", band = null, thumbX = null, bandsH = 0, bandsAnim = 0, settleRaf = 0, easing = !1, dead = !1, drawQueued = !1, drawnAt = null;
-      const shown = () => !dead && "none" !== root.style.display, picked = () => null != memory.pid && pids.indexOf(memory.pid) >= 0 ? memory.pid : null;
+      const shown = () => !dead && "none" !== root.style.display, keepAlive = makeCanvasKeepAlive([ [ canvas, null ], [ bandCanvas, null ] ], shown), picked = () => null != memory.pid && pids.indexOf(memory.pid) >= 0 ? memory.pid : null;
       function seatState(pid, i) {
         const p = positions[i];
         return p && p.living && p.living.has(pid) ? "on" : firstLiving.has(pid) && firstLiving.get(pid) < i ? "gone" : "off";
@@ -418,13 +449,13 @@ try {
       }, api.render = () => {
         queueDraw();
       }, api.show = i => {
-        root.style.display = "flex", api.setIndex(i);
+        root.style.display = "flex", keepAlive.start(), api.setIndex(i);
         const repicked = picked() !== drawnPick;
         (cur !== drawnAt || repicked) && (stage.style.visibility = "hidden"), repicked && (bands.style.visibility = "hidden", 
         paintNote());
       }, api.destroy = () => {
-        dead = !0, bandsAnim && (cancelAnimationFrame(bandsAnim), bandsAnim = 0), settleRaf && (cancelAnimationFrame(settleRaf), 
-        settleRaf = 0), easing = !1, dragging && onDragUp();
+        dead = !0, keepAlive.stop(), bandsAnim && (cancelAnimationFrame(bandsAnim), bandsAnim = 0), 
+        settleRaf && (cancelAnimationFrame(settleRaf), settleRaf = 0), easing = !1, dragging && onDragUp();
       }, api;
     },
     RELATION_STATES: STATE

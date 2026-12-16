@@ -153,6 +153,15 @@ function extractUgcPayload(s) {
   return m && m[1] && m[1].trim() ? m[1].trim() : null;
 }
 
+const COLORBLIND_MODE = (() => {
+  try {
+    const m = Number(Configuration.getUser().colorblindAdaptation);
+    return m >= 1 && m <= 3 ? m : 0;
+  } catch (e) {
+    return 0;
+  }
+})();
+
 const SUB_KEY = "ozq-chronicle", LEGACY_KEYS = [ "!chronicle", "chronicle" ];
 
 function freshContainer() {
@@ -2466,6 +2475,30 @@ globalThis.ozqChronicleCommon ? err("evaluated twice — keeping the first publi
       childList: !0,
       subtree: !0
     }), observer;
+  },
+  forColorblind: function(base, variants) {
+    return variants && variants[COLORBLIND_MODE] || base;
+  },
+  makeCanvasKeepAlive: function(touches, isShown) {
+    let raf = 0;
+    const tick = () => {
+      if (raf = 0, isShown()) {
+        for (const [c, fill] of touches) {
+          if (!(c.width >= 1 && c.height >= 1)) continue;
+          const ctx = c.getContext("2d");
+          ctx && (fill ? (ctx.fillStyle = fill, ctx.fillRect(0, 0, 1, 1)) : ctx.clearRect(0, 0, 1, 1));
+        }
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    return {
+      start() {
+        raf || (raf = requestAnimationFrame(tick));
+      },
+      stop() {
+        raf && (cancelAnimationFrame(raf), raf = 0);
+      }
+    };
   },
   isSyntheticReligionLabel: isSyntheticReligionLabel,
   extractUgcPayload: extractUgcPayload,

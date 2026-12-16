@@ -1,7 +1,7 @@
 /*! Copyright (c) 2026 ozq · SPDX-License-Identifier: GPL-3.0-only */
 import "/ozq-chronicle/scripts/chronicle-common.js";
 
-const {L: T, mapLogOf: mapLogOf, mapLogState: mapLogState, mapLogAdvance: mapLogAdvance, mapGuessAreas: mapGuessAreas, mapAmounts: mapAmounts, mapAmountOrder: mapAmountOrder, sizeBandLabel: sizeBandLabel} = globalThis.ozqChronicleCommon;
+const {L: T, mapLogOf: mapLogOf, mapLogState: mapLogState, mapLogAdvance: mapLogAdvance, mapGuessAreas: mapGuessAreas, mapAmounts: mapAmounts, mapAmountOrder: mapAmountOrder, sizeBandLabel: sizeBandLabel, forColorblind: forColorblind, makeCanvasKeepAlive: makeCanvasKeepAlive} = globalThis.ozqChronicleCommon;
 
 function el(tag, style, text) {
   const e = document.createElement(tag);
@@ -19,7 +19,11 @@ const BG = "#0D0B08", WATER = {
   BIOME_TUNDRA: "#8A8D83",
   BIOME_TROPICAL: "#3E7139",
   BIOME_MARINE: "#2C5878"
-}, OTHER_OWNER = [ 235, 235, 228 ], NO_RELIGION = [ 128, 124, 116 ], RELIGION_COLOURS = [ [ 214, 200, 240 ], [ 150, 220, 210 ], [ 240, 200, 150 ], [ 190, 230, 140 ], [ 240, 170, 190 ], [ 160, 190, 240 ], [ 230, 230, 150 ], [ 200, 160, 230 ], [ 140, 210, 170 ], [ 235, 180, 120 ], [ 180, 180, 210 ], [ 220, 150, 150 ] ], FALLBACK_OWNER = [ "#E8C547", "#5BA3D9", "#D96B6B", "#6BCB77", "#C77DFF", "#FF9F43", "#2ED9A8", "#F368E0", "#B0B0B0" ], RES_CLASS = {
+}, OTHER_OWNER = [ 235, 235, 228 ], NO_RELIGION = [ 128, 124, 116 ], RG_RELIGIONS = [ [ 143, 188, 243 ], [ 168, 241, 211 ], [ 202, 154, 135 ], [ 215, 228, 169 ], [ 237, 138, 165 ], [ 155, 147, 222 ], [ 218, 186, 124 ], [ 247, 205, 249 ], [ 101, 167, 157 ], [ 182, 156, 98 ], [ 156, 197, 195 ], [ 228, 183, 175 ] ], RELIGION_PALETTE = forColorblind([ [ 214, 200, 240 ], [ 150, 220, 210 ], [ 240, 200, 150 ], [ 190, 230, 140 ], [ 240, 170, 190 ], [ 160, 190, 240 ], [ 230, 230, 150 ], [ 200, 160, 230 ], [ 140, 210, 170 ], [ 235, 180, 120 ], [ 180, 180, 210 ], [ 220, 150, 150 ] ], {
+  1: RG_RELIGIONS,
+  2: RG_RELIGIONS,
+  3: [ [ 191, 198, 244 ], [ 130, 180, 186 ], [ 230, 193, 126 ], [ 221, 215, 142 ], [ 255, 174, 211 ], [ 137, 219, 250 ], [ 211, 232, 161 ], [ 208, 183, 235 ], [ 192, 224, 212 ], [ 241, 161, 129 ], [ 158, 183, 184 ], [ 191, 155, 167 ] ]
+}), FALLBACK_OWNER = [ "#E8C547", "#5BA3D9", "#D96B6B", "#6BCB77", "#C77DFF", "#FF9F43", "#2ED9A8", "#F368E0", "#B0B0B0" ], RES_CLASS = {
   RESOURCECLASS_BONUS: "rgba(120,120,110,0.85)",
   RESOURCECLASS_CITY: "rgba(70,120,190,0.85)",
   RESOURCECLASS_EMPIRE: "rgba(190,150,50,0.85)",
@@ -300,6 +304,33 @@ try {
         for (const [i] of cursor.L.sArea || []) areaArr[i] = at("sArea", i);
         return areaFi = curFi, areaArr;
       }
+      let ipArr = null, ipFi = -1, ipGeo = null;
+      function ipCentres() {
+        if (ipArr && ipFi === curFi && ipGeo === geo) return ipArr;
+        const plots = new Map;
+        for (let i = 0; i < N; i++) {
+          const o = at("owner", i);
+          null != o && at("ipName", o) && (plots.get(o) || (plots.set(o, []), plots.get(o))).push(i);
+        }
+        const span = W * geo.hw;
+        ipArr = new Map;
+        for (const [o, list] of plots) {
+          const x0 = cx(list[0]), ux = i => {
+            const d = cx(i) - x0;
+            return d - span * Math.round(d / span);
+          };
+          let sx = 0, sy = 0;
+          for (const i of list) sx += ux(i), sy += cy(i);
+          const mx = sx / list.length, my = sy / list.length;
+          let c = list[0], best = 1 / 0;
+          for (const i of list) {
+            const d = (ux(i) - mx) ** 2 + (cy(i) - my) ** 2;
+            d < best && (best = d, c = i);
+          }
+          ipArr.set(o, c);
+        }
+        return ipFi = curFi, ipGeo = geo, ipArr;
+      }
       const ownerCache = new Map, vassalCache = new Map;
       let suzNow = null;
       function ownerStyle(pid) {
@@ -335,7 +366,7 @@ try {
         if (st) return st;
         const pid = type && opts.religionFounder ? opts.religionFounder(type) : null;
         if (null != pid) st = ownerStyle(pid); else {
-          const order = Object.keys(mp.ic || {}).filter(t => 0 === t.indexOf("RELIGION_")), fill = type ? ((type, order) => RELIGION_COLOURS[Math.max(0, order.indexOf(type)) % RELIGION_COLOURS.length])(type, order) : NO_RELIGION, [h, s, l] = toHsl(fill);
+          const order = Object.keys(mp.ic || {}).filter(t => 0 === t.indexOf("RELIGION_")), fill = type ? ((type, order) => RELIGION_PALETTE[Math.max(0, order.indexOf(type)) % RELIGION_PALETTE.length])(type, order) : NO_RELIGION, [h, s, l] = toHsl(fill);
           st = {
             fill: fill,
             border: rgba(fromHsl([ h, s, .55 * l ]), 1),
@@ -860,12 +891,14 @@ try {
       let dead = !1, drawnFi = -1;
       const relDrawKey = () => "relations" === colouring() ? relChosen() : null;
       let drawnRel = null;
+      const shown = () => !dead && "none" !== root.style.display;
       function draw() {
-        if (curFi < 0 || dead || "none" === root.style.display) return;
+        if (curFi < 0 || !shown()) return;
         if (!geo && !layout()) return void requestAnimationFrame(draw);
         const ctx = canvas.getContext("2d"), bctx = baseCanvas.getContext("2d"), tctx = tintCanvas.getContext("2d");
         if (!ctx || !bctx || !tctx) return;
-        mapLogAdvance(mp, cursor, curFi), suzNow = opts.suzerainsAt ? opts.suzerainsAt(ageOf(mp.f[curFi]), turnOf(mp.f[curFi])) : null;
+        cursor.fi !== curFi && (ipArr = null, areaArr = null), mapLogAdvance(mp, cursor, curFi), 
+        suzNow = opts.suzerainsAt ? opts.suzerainsAt(ageOf(mp.f[curFi]), turnOf(mp.f[curFi])) : null;
         const reveal = on("reveal"), wash = on("geography"), seen = i => reveal || 1 === at("revealed", i), r = geo.r, key = [ reveal ? "all" : layerVersion("revealed"), layerVersion("terrain"), layerVersion("biome"), layerVersion("feature"), layerVersion("river"), wash ? layerVersion("distant") : "off", geo.cw, geo.ch ].join("|");
         key !== baseKey && (drawBase(bctx, seen, reveal), baseKey = key), tctx.clearRect(0, 0, geo.cw, geo.ch), 
         ctx.clearRect(0, 0, geo.cw, geo.ch);
@@ -1109,19 +1142,7 @@ try {
         const nameRgb = o => null != o ? ownerStyle(o).text : "#E5DCC3";
         if (on("names")) {
           for (const [i] of names) seen(i) && addLabel(at("sName", i), cx(i), cy(i) + settlementSize(i) / 2, nameRgb(at("owner", i)));
-          const sum = new Map;
-          for (let i = 0; i < N; i++) {
-            const o = at("owner", i);
-            if (null == o || !seen(i) || !at("ipName", o)) continue;
-            const a = sum.get(o) || (sum.set(o, {
-              x: 0,
-              y: 0,
-              n: 0,
-              best: i
-            }), sum.get(o));
-            a.x += cx(i), a.y += cy(i), a.n++;
-          }
-          for (const [o, a] of sum) addLabel(at("ipName", o), a.x / a.n, a.y / a.n - .5 * r, nameRgb(o), .65);
+          for (const [o, c] of ipCentres()) seen(c) && addLabel(at("ipName", o), cx(c), cy(c) - .5 * r, nameRgb(o), .65);
         }
         if (on("geography")) {
           const rv = riverShape(), keys = [ ...(cursor.L.riverName || new Map).keys() ];
@@ -1133,6 +1154,7 @@ try {
         }
         renderEvents(seen), drawnFi = curFi, drawnRel = relDrawKey(), stage.style.visibility = "";
       }
+      const keepAlive = makeCanvasKeepAlive([ [ baseCanvas, BG ], [ tintCanvas, null ], [ canvas, null ] ], shown);
       let drawQueued = !1;
       const queueDraw = () => {
         drawQueued || (drawQueued = !0, requestAnimationFrame(() => {
@@ -1205,7 +1227,8 @@ try {
             rel && add(typeName("Religions", rel));
           }
         }
-        null != o && add(ownerName(o) || "?", ownerStyle(o).text);
+        const ipc = null != o && at("ipName", o) ? ipCentres().get(o) : null, hidden = null != ipc && !on("reveal") && 1 !== at("revealed", ipc);
+        null == o || hidden || add(ownerName(o) || "?", ownerStyle(o).text);
         const suz = null != o && suzNow ? suzNow[o] : null;
         null != suz && suz !== o && add(T("LOC_CHRONICLE_MAP_SUZERAIN", ownerName(suz) || "?"), ownerStyle(suz).text);
         const rs = "relations" === colouring() ? relStateOf(o) : null;
@@ -1297,12 +1320,12 @@ try {
       }, api.render = () => {
         geo = null, queueDraw();
       }, api.show = i => {
-        root.style.display = "flex", api.render(), api.setIndex(i);
+        root.style.display = "flex", keepAlive.start(), api.render(), api.setIndex(i);
         const repicked = relDrawKey() !== drawnRel;
         curFi >= 0 && (curFi !== drawnFi || repicked) && (stage.style.visibility = "hidden"), 
         curFi >= 0 && repicked && paintRelLabel();
       }, api.destroy = () => {
-        dead = !0, iconWaiters.delete(queueDraw), stopFloats();
+        dead = !0, iconWaiters.delete(queueDraw), stopFloats(), keepAlive.stop();
       }, api;
     }
   };

@@ -5,7 +5,7 @@ import "/ozq-chronicle/scripts/chronicle-map-view.js";
 
 import "/ozq-chronicle/scripts/chronicle-relations-view.js";
 
-const LOG = "[ozq-chronicle]", {chronicleI18n: chronicleI18n, L: T, metricKeyLabel: metricKeyLabel, typeDisplayName: typeDisplayName, prettifyTypeEnglish: prettifyTypeEnglish, resolveTypeNameOrNull: resolveTypeNameOrNull, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, CHART_SRC: CHART_SRC, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, localPlayerId: localPlayerId, cityYields: cityYields, cityUrbanDistricts: cityUrbanDistricts, readSettings: readSettings, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, engineLabelsForAction: engineLabelsForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, SHARED_KEY: SHARED_KEY, SUB_KEY: SUB_KEY, decodeGame: decodeGame, hasGameData: hasGameData, mapLogOf: mapLogOf, mapLogState: mapLogState, mapLogAdvance: mapLogAdvance, mapAmountOrder: mapAmountOrder, mapAmounts: mapAmounts, AMOUNT_LAYER: AMOUNT_LAYER, AMOUNT_DEPTH: AMOUNT_DEPTH, SIZE_BAND_CODES: SIZE_BAND_CODES, popBand: popBand, sizeBandLabel: sizeBandLabel, SUZERAIN_LOG: SUZERAIN_LOG, RELATIONS_LOG: RELATIONS_LOG, relPairKey: relPairKey, turnLogState: turnLogState} = globalThis.ozqChronicleCommon, {makeMapView: makeMapView} = globalThis.ozqChronicleMapView, {makeRelationsView: makeRelationsView, RELATION_STATES: RELATION_STATES} = globalThis.ozqChronicleRelationsView;
+const LOG = "[ozq-chronicle]", {chronicleI18n: chronicleI18n, L: T, metricKeyLabel: metricKeyLabel, typeDisplayName: typeDisplayName, prettifyTypeEnglish: prettifyTypeEnglish, resolveTypeNameOrNull: resolveTypeNameOrNull, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, CHART_SRC: CHART_SRC, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, localPlayerId: localPlayerId, cityYields: cityYields, cityUrbanDistricts: cityUrbanDistricts, readSettings: readSettings, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, engineLabelsForAction: engineLabelsForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, SHARED_KEY: SHARED_KEY, SUB_KEY: SUB_KEY, decodeGame: decodeGame, hasGameData: hasGameData, mapLogOf: mapLogOf, mapLogState: mapLogState, mapLogAdvance: mapLogAdvance, mapAmountOrder: mapAmountOrder, mapAmounts: mapAmounts, AMOUNT_LAYER: AMOUNT_LAYER, AMOUNT_DEPTH: AMOUNT_DEPTH, SIZE_BAND_CODES: SIZE_BAND_CODES, popBand: popBand, sizeBandLabel: sizeBandLabel, SUZERAIN_LOG: SUZERAIN_LOG, RELATIONS_LOG: RELATIONS_LOG, relPairKey: relPairKey, turnLogState: turnLogState, forColorblind: forColorblind, makeCanvasKeepAlive: makeCanvasKeepAlive} = globalThis.ozqChronicleCommon, {makeMapView: makeMapView} = globalThis.ozqChronicleMapView, {makeRelationsView: makeRelationsView, RELATION_STATES: RELATION_STATES} = globalThis.ozqChronicleRelationsView;
 
 function catLabel(cat) {
   return T("LOC_CHRONICLE_CAT_" + cat);
@@ -2639,7 +2639,20 @@ function setTrendsPin(chart, x) {
   } else endTrendsScrub(chart);
 }
 
-const AGE_BAND_TINTS = [ "#2A2318", "#1C2226", "#2A1B20" ], AGE_TICK_TINTS = [ "#8C7444", "#4F6E80", "#8E5262" ];
+const RG_AGE_TINTS = {
+  band: [ "#313A1D", "#161933", "#131F1B" ],
+  tick: [ "#8C7444", "#4F7FB0", "#D8D0C0" ]
+}, AGE_TINTS_CVD = {
+  1: RG_AGE_TINTS,
+  2: RG_AGE_TINTS,
+  3: {
+    band: [ "#1D1826", "#1E3524", "#3F211D" ],
+    tick: [ "#B4A753", "#4B99A2", "#9D1A51" ]
+  }
+}, {band: AGE_BAND_TINTS, tick: AGE_TICK_TINTS} = forColorblind({
+  band: [ "#2A2318", "#1C2226", "#2A1B20" ],
+  tick: [ "#8C7444", "#4F6E80", "#8E5262" ]
+}, AGE_TINTS_CVD);
 
 function ageTint(list, ageIdx) {
   return list[ageIdx % list.length];
@@ -3369,8 +3382,8 @@ function renderChart(ui, metric, view, page) {
       };
     }
   }
-  activeChart = new Chart(ui.canvas.getContext("2d"), config), config._ozqStand && (activeChart.$ozqRace = config._ozqStand.R, 
-  raceFrame(activeChart, config._ozqStand.i, config._ozqStand.f, Date.now()));
+  activeChart = new Chart(ui.canvas.getContext("2d"), config), ui.keepAlive && ui.keepAlive.start(), 
+  config._ozqStand && (activeChart.$ozqRace = config._ozqStand.R, raceFrame(activeChart, config._ozqStand.i, config._ozqStand.f, Date.now()));
   const scrubOpts = config._ozqScrubOpts;
   scrubOpts && (bindTrendsScrubber(activeChart, scrubOpts), ui.play && ui.play.xsFor && "trend" === view && metric.trend && lineRaceFrame(activeChart, ui.play.xsFor(metric.trend), ui.play.i, ui.play.f));
   const chart = activeChart;
@@ -3698,7 +3711,8 @@ function closeOverlay() {
     s && (activeRoot = s.root, activeNav = s.nav || null, viewMode = s.viewMode, activeChart = s.activeChart, 
     colorMapCache = s.colorMapCache, setUnmetLevel(s.unmetLevel || "show"), unitFogOn = !!s.unitFogOn, 
     milRivalsHidden = !!s.milRivalsHidden, openedFromEndGame = !!s.openedFromEndGame, 
-    activeRoot.style.visibility = "", invalidateOpenCaches(), activeNav && activeNav.paintSpeed && activeNav.paintSpeed());
+    activeRoot.style.visibility = "", invalidateOpenCaches(), activeNav && activeNav.paintSpeed && activeNav.paintSpeed(), 
+    activeNav && activeNav.resume && activeNav.resume());
   }(), activeRoot || removeFrontInputHandler(chronicleInputHandler), "function" == typeof onClose) try {
     onClose();
   } catch (e) {}
@@ -4195,7 +4209,7 @@ try {
     close: closeOverlay,
     refreshDockButton: refreshDockButton,
     refreshPauseMenuButton: refreshPauseMenuButton,
-    version: "0.53.2"
+    version: "0.54.1"
   };
 } catch (e) {
   try {
@@ -4205,7 +4219,7 @@ try {
       close: closeOverlay,
       refreshDockButton: refreshDockButton,
       refreshPauseMenuButton: refreshPauseMenuButton,
-      version: "0.53.2"
+      version: "0.54.1"
     };
   } catch (e2) {}
 }
@@ -4443,11 +4457,12 @@ function openOverlay(opts) {
   const hotkeyHint = document.createElement("div");
   hotkeyHint.textContent = hotkeyHintText(), hotkeyHint.setAttribute("style", HINT_LINE_STYLE), 
   footer.appendChild(hotkeyHint), panel.appendChild(footer);
-  const ui = {
+  const chartKeepAlive = makeCanvasKeepAlive([ [ canvas, null ] ], () => activeRoot === root && !!activeChart && "none" !== chartWrap.style.display && "none" !== chartInner.style.display && "none" !== canvas.style.display), ui = {
     canvas: canvas,
     chartInner: chartInner,
     board: board,
-    note: note
+    note: note,
+    keepAlive: chartKeepAlive
   }, chartButtons = [], viewButtons = {
     trend: null,
     stand: null
@@ -5136,7 +5151,10 @@ function openOverlay(opts) {
   };
   activeNav = {
     dispose() {
-      mapView && mapView.destroy(), relView && relView.destroy();
+      chartKeepAlive.stop(), mapView && mapView.destroy(), relView && relView.destroy();
+    },
+    resume() {
+      chartKeepAlive.start();
     },
     jumpCategory: i => "map" === curMode ? !(!mapView || !mapView.toggleLayer(i)) : "relations" !== curMode && (!(i < 0 || i >= catList.length) && ("leaders" === curMode ? !(!leadersView || !leadersView.toggleGroup(i)) : (selectCategory(i), 
     !0))),
