@@ -5,7 +5,7 @@ import "/ozq-chronicle/scripts/chronicle-map-view.js";
 
 import "/ozq-chronicle/scripts/chronicle-relations-view.js";
 
-const LOG = "[ozq-chronicle]", {chronicleI18n: chronicleI18n, L: T, metricKeyLabel: metricKeyLabel, typeDisplayName: typeDisplayName, prettifyTypeEnglish: prettifyTypeEnglish, resolveTypeNameOrNull: resolveTypeNameOrNull, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, CHART_SRC: CHART_SRC, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, localPlayerId: localPlayerId, cityYields: cityYields, cityUrbanDistricts: cityUrbanDistricts, readSettings: readSettings, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, engineLabelsForAction: engineLabelsForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, SHARED_KEY: SHARED_KEY, SUB_KEY: SUB_KEY, decodeGame: decodeGame, hasGameData: hasGameData, mapLogOf: mapLogOf, mapLogState: mapLogState, mapLogAdvance: mapLogAdvance, mapAmountOrder: mapAmountOrder, mapAmounts: mapAmounts, AMOUNT_LAYER: AMOUNT_LAYER, AMOUNT_DEPTH: AMOUNT_DEPTH, SIZE_BAND_CODES: SIZE_BAND_CODES, popBand: popBand, sizeBandLabel: sizeBandLabel, SUZERAIN_LOG: SUZERAIN_LOG, RELATIONS_LOG: RELATIONS_LOG, relPairKey: relPairKey, turnLogState: turnLogState, forColorblind: forColorblind, makeCanvasKeepAlive: makeCanvasKeepAlive} = globalThis.ozqChronicleCommon, {makeMapView: makeMapView} = globalThis.ozqChronicleMapView, {makeRelationsView: makeRelationsView, RELATION_STATES: RELATION_STATES} = globalThis.ozqChronicleRelationsView;
+const LOG = "[ozq-chronicle]", {chronicleI18n: chronicleI18n, L: T, metricKeyLabel: metricKeyLabel, typeDisplayName: typeDisplayName, prettifyTypeEnglish: prettifyTypeEnglish, resolveTypeNameOrNull: resolveTypeNameOrNull, isResolvedLoc: isResolvedLoc, PANEL_BOX: PANEL_BOX, HEADER_BOX: HEADER_BOX, TITLE_COL_ROW: TITLE_COL_ROW, TITLE_TEXT: TITLE_TEXT, HEADER_ACTIONS: HEADER_ACTIONS, CHART_SRC: CHART_SRC, makeNativeButton: makeNativeButton, highlightButton: highlightButton, makeSettingsButton: makeSettingsButton, leaderIconCss: leaderIconCss, CANCEL_ACTIONS: CANCEL_ACTIONS, isPressFinished: isPressFinished, installFrontInputHandler: installFrontInputHandler, removeFrontInputHandler: removeFrontInputHandler, scheduleInstall: scheduleInstall, noteOverlayOpened: noteOverlayOpened, isTopOverlay: isTopOverlay, forgetOverlay: forgetOverlay, observeBody: observeBody, isSyntheticReligionLabel: isSyntheticReligionLabel, resolvePlayerReligionName: resolvePlayerReligionName, makeIsMajorPid: makeIsMajorPid, localPlayerId: localPlayerId, cityYields: cityYields, cityUrbanDistricts: cityUrbanDistricts, readSettings: readSettings, formatHotkeyCode: formatHotkeyCode, resolveHotkeyCode: resolveHotkeyCode, isWatchedEngineAction: isWatchedEngineAction, engineCodesForAction: engineCodesForAction, engineLabelsForAction: engineLabelsForAction, isEngineBoundHotkeyCode: isEngineBoundHotkeyCode, refreshEngineKeyMap: refreshEngineKeyMap, hotkeySlotForCode: hotkeySlotForCode, isEatableWorldAction: isEatableWorldAction, noteKeydownPress: noteKeydownPress, isKeydownPress: isKeydownPress, stopKeydownPeers: stopKeydownPeers, readHotkeys: readHotkeys, SHARED_KEY: SHARED_KEY, SUB_KEY: SUB_KEY, decodeGame: decodeGame, hasGameData: hasGameData, mapLogOf: mapLogOf, mapLogState: mapLogState, mapLogAdvance: mapLogAdvance, mapAmountOrder: mapAmountOrder, mapAmounts: mapAmounts, AMOUNT_LAYER: AMOUNT_LAYER, AMOUNT_DEPTH: AMOUNT_DEPTH, SIZE_BAND_CODES: SIZE_BAND_CODES, popBand: popBand, sizeBandLabel: sizeBandLabel, SUZERAIN_LOG: SUZERAIN_LOG, RELATIONS_LOG: RELATIONS_LOG, relPairKey: relPairKey, turnLogState: turnLogState, forColorblind: forColorblind, makeCanvasKeepAlive: makeCanvasKeepAlive} = globalThis.ozqChronicleCommon, {makeMapView: makeMapView} = globalThis.ozqChronicleMapView, {makeRelationsView: makeRelationsView, RELATION_STATES: RELATION_STATES} = globalThis.ozqChronicleRelationsView;
 
 function catLabel(cat) {
   return T("LOC_CHRONICLE_CAT_" + cat);
@@ -1821,6 +1821,8 @@ function currentAgeCi() {
 function prettifyType(type) {
   return typeDisplayName(type) || prettifyTypeEnglish(type);
 }
+
+const RES_CLASS_IDS = [ "BONUS", "CITY", "EMPIRE", "TREASURE", "FACTORY" ];
 
 function resolveTypeName(table, type) {
   if (null == type || "" === String(type).trim()) return T("LOC_CHRONICLE_UNKNOWN");
@@ -4209,7 +4211,7 @@ try {
     close: closeOverlay,
     refreshDockButton: refreshDockButton,
     refreshPauseMenuButton: refreshPauseMenuButton,
-    version: "0.54.1"
+    version: "0.54.2"
   };
 } catch (e) {
   try {
@@ -4219,7 +4221,7 @@ try {
       close: closeOverlay,
       refreshDockButton: refreshDockButton,
       refreshPauseMenuButton: refreshPauseMenuButton,
-      version: "0.54.1"
+      version: "0.54.2"
     };
   } catch (e2) {}
 }
@@ -5122,6 +5124,17 @@ function openOverlay(opts) {
                 const h = typeHash(type);
                 return null != h ? religionMeta(h).name : religionStockName(type);
               }
+              if ("ResourceClasses" === table) return function(cls) {
+                const id = String(cls).replace(/^RESOURCECLASS_/, ""), k = "LOC_RESOURCECLASS_" + id + "_NAME", pk = "LOC_RESOURCECLASS_TOOLTIP_NAME";
+                try {
+                  const n = Locale.compose(k);
+                  if (isResolvedLoc(n, k)) {
+                    const p = Locale.compose(pk, n);
+                    return isResolvedLoc(p, pk) ? p : n;
+                  }
+                } catch (e) {}
+                return RES_CLASS_IDS.indexOf(id) >= 0 ? T("LOC_CHRONICLE_MAP_RESCLASS_" + id) : "";
+              }(type);
               if ("PlotEffects" === table) try {
                 const k = "LOC_" + type, n = Locale.compose(k);
                 if (n && n !== k) return n;

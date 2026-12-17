@@ -1239,8 +1239,8 @@ try {
         w && add(typeName("Constructibles", w)), at("nwonder", i) && add(typeName("Features", at("nwonder", i)));
         const res = at("resource", i);
         if (res) {
-          const cls = mp.rc && mp.rc[res];
-          add(typeName("Resources", res) + (cls ? " · " + typeName("ResourceClasses", cls) : ""));
+          const cls = mp.rc && mp.rc[res], cn = cls ? typeName("ResourceClasses", cls) : "";
+          add(typeName("Resources", res) + (cn ? " · " + cn : ""));
         }
         const ev = curFi > 0 ? disasterKind(at("rand", i)) : null;
         ev && add(T(ev[1]), ev[2]);
