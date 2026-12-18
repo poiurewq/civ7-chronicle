@@ -4211,7 +4211,7 @@ try {
     close: closeOverlay,
     refreshDockButton: refreshDockButton,
     refreshPauseMenuButton: refreshPauseMenuButton,
-    version: "0.54.2"
+    version: "0.54.4"
   };
 } catch (e) {
   try {
@@ -4221,7 +4221,7 @@ try {
       close: closeOverlay,
       refreshDockButton: refreshDockButton,
       refreshPauseMenuButton: refreshPauseMenuButton,
-      version: "0.54.2"
+      version: "0.54.4"
     };
   } catch (e2) {}
 }

@@ -849,7 +849,7 @@ function historyCard(g, onClick) {
   row;
 }
 
-function renderHistory(body, games, openDetail, manage, restore) {
+function renderHistory(body, games, openDetail, manage, restore, keep) {
   stopHistoryCards();
   Date.now();
   const showManage = !!(manage && manage.erasable > 0), managing = showManage && manage.on, slots = [], topRows = [];
@@ -868,13 +868,15 @@ function renderHistory(body, games, openDetail, manage, restore) {
     for (const s of selSlots) s.style.display = manage.selectedCount() > 0 ? "flex" : "none";
   };
   if (managing) {
-    const resetLine = manageLine(null, hofButton(L("LOC_CHRONICLE_HOF_RESET"), manage.requestReset), slots), acts = manage.canExport ? [ [ "LOC_CHRONICLE_HOF_EXPORT", manage.requestExport ] ] : [];
+    const top = topRows[0], resetSlot = manageSlot(hofButton(L("LOC_CHRONICLE_HOF_RESET"), manage.requestReset));
+    slots.push(resetSlot), top.insertBefore(resetSlot, top.lastChild);
+    const acts = manage.canExport ? [ [ "LOC_CHRONICLE_HOF_EXPORT", manage.requestExport ] ] : [];
     acts.push([ "LOC_CHRONICLE_HOF_DELETE", manage.requestDelete ]);
     for (const [key, fn] of acts) {
       const slot = manageSlot(hofButton(L(key), fn));
-      slots.push(slot), selSlots.push(slot), resetLine.insertBefore(slot, resetLine.lastChild);
+      slots.push(slot), selSlots.push(slot), top.insertBefore(slot, resetSlot);
     }
-    paintSelection(), topRows.push(resetLine);
+    paintSelection();
   }
   if (restore && restore.fresh > 0 && !managing && topRows.push(noticeBox(L("LOC_CHRONICLE_RESTORE_TITLE"), 1 === restore.fresh ? L("LOC_CHRONICLE_RESTORE_BODY_ONE") : L("LOC_CHRONICLE_RESTORE_BODY_N", restore.fresh), !1)), 
   showManage) {
@@ -892,7 +894,7 @@ function renderHistory(body, games, openDetail, manage, restore) {
   if (!games.length) {
     for (const r of topRows) body.appendChild(r);
     return body.appendChild(el("div", "color:#C9BFA6;text-align:center;padding:3rem;font-size:1.78rem", L("LOC_CHRONICLE_HOF_NO_GAMES"))), 
-    void sizeSlotsToClose(slots, manage && manage.closeEl);
+    sizeSlotsToClose(slots, manage && manage.closeEl), null;
   }
   const list = el("div", "display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:auto;width:100%;box-sizing:border-box");
   for (const r of topRows) body.appendChild(r);
@@ -910,17 +912,24 @@ function renderHistory(body, games, openDetail, manage, restore) {
         };
         paintSelect(manage.isSelected(g)), cell.appendChild(sel);
       }
-      null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.stored, g.id)), cell.appendChild(el("div", "color:#8A7F63;font-size:1.13rem;text-align:center;margin-top:5px", fmtStoredSize(g.storedBytes))), 
-      list.appendChild(manageLine(row, cell, cardSlots));
-    } else list.appendChild(row);
-  }, first = Math.min(games.length, 12);
-  for (let i = 0; i < first; i++) addCard(games[i], slots);
-  if (body.appendChild(list), sizeSlotsToClose(slots, manage && manage.closeEl), games.length, 
-  Date.now(), first === games.length) return;
+      null == g.storedBytes && (g.storedBytes = gameStoredBytes(g.stored, g.id)), cell.appendChild(el("div", "color:#8A7F63;font-size:1.13rem;text-align:center;margin-top:5px", fmtStoredSize(g.storedBytes)));
+      const line = manageLine(row, cell, cardSlots);
+      return list.appendChild(line), line;
+    }
+    return list.appendChild(row), row;
+  }, keepAt = keep ? games.findIndex(g => g.id === keep.id) : -1, first = Math.min(games.length, Math.max(12, keepAt + 12));
+  let keepLine = null;
+  for (let i = 0; i < first; i++) {
+    const line = addCard(games[i], slots);
+    line.ozqGid = games[i].id, i === keepAt && (keepLine = line);
+  }
+  if (keepLine && (list.style.visibility = "hidden"), body.appendChild(list), sizeSlotsToClose(slots, manage && manage.closeEl), 
+  keepLine && requestAnimationFrame(() => restoreHistoryScroll(list, keepLine, keep, 1)), 
+  games.length, Date.now(), first === games.length) return list;
   const job = historyCards = runAcross(function*() {
     for (let i = first; i < games.length; i++) {
       const more = [];
-      addCard(games[i], more);
+      addCard(games[i], more).ozqGid = games[i].id;
       const w = more.length && slots.length ? slots[0].style.width : "";
       if (w) for (const s of more) s.style.width = w; else more.length && sizeSlotsToClose(more, manage && manage.closeEl);
       yield;
@@ -928,6 +937,26 @@ function renderHistory(body, games, openDetail, manage, restore) {
   }(), () => {
     historyCards === job && (historyCards = null);
   }, `history: ${games.length - first} more card(s)`);
+  return list;
+}
+
+function historyAnchor(list) {
+  if (!(list && list.parentNode && list.scrollTop > 0)) return null;
+  const first = list.firstElementChild;
+  for (let c = first; c; c = c.nextElementSibling) {
+    const top = c.offsetTop - first.offsetTop;
+    if (top + c.offsetHeight > list.scrollTop) return null == c.ozqGid ? null : {
+      id: c.ozqGid,
+      y: list.offsetTop + top - list.scrollTop
+    };
+  }
+  return null;
+}
+
+function restoreHistoryScroll(list, line, keep, tries) {
+  if (list.parentNode) return list.offsetHeight > 0 && line.offsetHeight > 0 ? (list.scrollTop = Math.max(0, list.offsetTop + (line.offsetTop - list.firstElementChild.offsetTop) - keep.y), 
+  list.style.visibility = "", void keep.id) : void (tries < 30 ? requestAnimationFrame(() => restoreHistoryScroll(list, line, keep, tries + 1)) : (list.style.visibility = "", 
+  err(`history: scroll not kept, list unmeasured after ${tries} frames`)));
 }
 
 function restoreFit(rs) {
@@ -965,8 +994,9 @@ function noticeBox(headline, line, red) {
 }
 
 function openHof(opts) {
-  const notice = (opts = opts || {}).notice;
-  notice && delete (opts = Object.assign({}, opts)).notice;
+  opts = opts || {};
+  const {notice: notice, keep: keep} = opts;
+  (notice || keep) && (delete (opts = Object.assign({}, opts)).notice, delete opts.keep);
   Date.now();
   destroyHofDom(), installFrontInputHandler(hofInputHandler);
   let allStored = null, games = null, sumMs = -1;
@@ -1079,7 +1109,7 @@ function openHof(opts) {
   }
   let manageOn = !0 === opts.manage;
   const selected = new Set;
-  let candidates, restoreOn = !0 === opts.restore, restoreView = null;
+  let candidates, historyList = null, historyKeep = keep || null, restoreOn = !0 === opts.restore, restoreView = null;
   function backupList() {
     return void 0 === candidates && (candidates = function() {
       try {
@@ -1095,14 +1125,26 @@ function openHof(opts) {
     const erasable = function(liveId) {
       const c = loadContainer();
       return c ? Object.keys(c.games).filter(id => id !== liveId) : [];
-    }(ops.liveId), reopen = notice => openHof(Object.assign({}, opts, {
+    }(ops.liveId), reopen = (notice, keep) => openHof(Object.assign({}, opts, {
       tab: "history",
       manage: !0,
-      notice: notice
+      notice: notice,
+      keep: keep
     })), pickedGames = () => allStored.filter(g => selected.has(g.id));
     function deletePicked(ids, notice) {
+      const keep = function(ids) {
+        const keep = historyAnchor(historyList);
+        if (!keep || !ids.includes(keep.id)) return keep;
+        const gone = new Set(ids), at = allStored.findIndex(g => g.id === keep.id);
+        let near = allStored.slice(at + 1).find(g => !gone.has(g.id));
+        near || (near = allStored.slice(0, at).reverse().find(g => !gone.has(g.id)));
+        return keep.id, near && near.id, near ? {
+          id: near.id,
+          y: keep.y
+        } : null;
+      }(ids);
       ops.deleteGames(ids) || err(`delete of ${ids.length} game(s) not saved yet (pending)`), 
-      reopen(notice);
+      reopen(notice, keep);
     }
     function exportPicked(picked) {
       let start = 1;
@@ -1149,6 +1191,7 @@ function openHof(opts) {
     return {
       on: manageOn,
       toggle() {
+        historyKeep = historyAnchor(historyList), historyKeep && historyKeep.id, historyList && historyList.scrollTop, 
         manageOn = !manageOn, restoreOn = !1, selected.clear(), showTab("history");
       },
       erasable: erasable.length,
@@ -1348,7 +1391,7 @@ function openHof(opts) {
       const byKills = games.filter(g => null != g.unitsKilled && g.unitsKilled > 0).slice().sort((a, b) => b.unitsKilled - a.unitsKilled).slice(0, 10);
       byKills.length && rankBoard(L("LOC_CHRONICLE_HOF_MOST_KILLS"), "", byKills, g => String(g.unitsKilled), "#D96B6B"), 
       body.appendChild(boards);
-    }(body, games, openDetail) : "history" === id ? restoreOn ? function(body, rs) {
+    }(body, games, openDetail) : "history" === id ? (historyList = null, restoreOn ? function(body, rs) {
       const slots = [], sizeLine = el("div", "font-size:1.38rem;padding:0 23px;color:#C9BFA6"), top = manageLine(sizeLine, hofButton(L("LOC_CHRONICLE_HOF_DONE"), rs.done), slots), acts = [ hofButton(L("LOC_CHRONICLE_HOF_RESTORE_SELECTED"), rs.restore), hofButton(L("LOC_CHRONICLE_HOF_IGNORE_SELECTED"), rs.ignore) ].map(b => {
         const slot = manageSlot(b);
         return slots.push(slot), top.insertBefore(slot, top.lastChild), slot;
@@ -1433,7 +1476,7 @@ function openHof(opts) {
         }
       };
       return rs;
-    }()) : renderHistory(body, allStored, openDetail, historyManage(), function() {
+    }()) : historyList = renderHistory(body, allStored, openDetail, historyManage(), function() {
       if (!fileDirKnown()) return whenFileDir(() => {
         candidates = void 0, "history" === curTab && !restoreOn && root.parentNode && showTab("history");
       }), null;
@@ -1447,7 +1490,7 @@ function openHof(opts) {
           manageOn = !1, restoreOn = !0, restoreView = null, showTab("history");
         }
       } : null;
-    }()) : "triumphs" === id && function(body, games, openDetail) {
+    }(), historyKeep), historyKeep = null) : "triumphs" === id && function(body, games, openDetail) {
       const st = triumphStatus(games);
       if (!st) return void err("triumphs: table missing");
       const isDone = r => r.native || r.campaigns.length > 0;
@@ -1555,7 +1598,7 @@ try {
     open: openHof,
     close: closeHof,
     storageBox: optionsStorageBox,
-    version: "0.54.2"
+    version: "0.54.4"
   };
 } catch (e) {
   try {
@@ -1563,7 +1606,7 @@ try {
       open: openHof,
       close: closeHof,
       storageBox: optionsStorageBox,
-      version: "0.54.2"
+      version: "0.54.4"
     };
   } catch (e2) {}
 }
@@ -1656,7 +1699,7 @@ scheduleInstall(function() {
       for (const m of mutations) for (const n of m.addedNodes) inspectNode(n);
     });
   } catch (e) {}
-  console.error(`[ozq-chronicle] loaded v0.54.2 (${IS_GAME ? "game" : "shell"})`);
+  console.error(`[ozq-chronicle] loaded v0.54.4 (${IS_GAME ? "game" : "shell"})`);
 });
 
 export { };

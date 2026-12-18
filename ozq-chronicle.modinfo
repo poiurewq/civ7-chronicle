@@ -6,7 +6,7 @@
         <Authors>ozq</Authors>
         <Package>Mod</Package>
         <AffectsSavedGames>0</AffectsSavedGames>
-        <Version>0.54.2</Version>
+        <Version>0.54.4</Version>
     </Properties>
 
     <Dependencies>
